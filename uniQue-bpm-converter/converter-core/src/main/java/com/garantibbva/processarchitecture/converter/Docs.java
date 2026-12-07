@@ -298,6 +298,8 @@ final class Docs {
                     .append("` + `").append(Converter.simpleName(c.o.baseProcessApplicationClass)).append("` ve ark paketlerini tarayan `@ComponentScan`. ")
                     .append("`@SpringBootApplication` ile ark-bpm guvenligi devreye girmez ve acilista ")
                     .append("`Found WebSecurityConfigurerAdapter as well as SecurityFilterChain` hatasi alinir.\n");
+            md.append("- `grpc.server.health-service-enabled: false`: gRPC saglik servisi ark-bpm'den gelir; acik kalirsa ")
+                    .append("`Found duplicate service implementation: grpc.health.v1.Health` hatasi alinir.\n");
             String cid = c.o.containerId == null || c.o.containerId.isBlank() ? a : c.o.containerId.trim();
             md.append("- KIE Server ayarlari (`kieserver:` blogu, her iki YAML'da): tum `kieserver.*.enabled` anahtarlari tanimlidir ")
                     .append("(eksikse acilista `EL1041E ... ${kieserver.dmn.enabled} || ${kieserver.drools.enabled}` hatasi alinir) ")

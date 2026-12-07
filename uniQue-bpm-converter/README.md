@@ -63,6 +63,9 @@ ark-bpm-springboot-app, yerel veritabanını `local` profilinde H2 olarak kurar 
   `BaseProcessApplication.run(...)`. `@SpringBootApplication` kullanılırsa ark-bpm güvenliği devreye girmez, açılışta
   `Found WebSecurityConfigurerAdapter as well as SecurityFilterChain. Please select just one.` hatası alınır.
   Ayarlar: `processApplicationClass`, `baseProcessApplicationClass`, `scanPackages`.
+- **gRPC sunucusu**: ark-bpm kendi `grpc.health.v1.Health` servisini kaydeder; bu yüzden her iki YAML'da
+  `grpc.server.health-service-enabled: false` vardır. Yoksa açılışta `Failed to start bean 'shadedNettyGrpcServerLifecycle' ...
+  Found duplicate service implementation: grpc.health.v1.Health` hatası alınır.
 - **KIE Server**: her iki YAML'da `kieserver:` bloğu üretilir. KIE Server Spring Boot otomatik yapılandırması
   `kieserver.{drools,dmn,jbpm,jbpmui,casemgmt,optaplanner,prometheus,swagger}.enabled` anahtarlarının hepsini ister; eksikse açılışta
   `ScenarioSimulationKieServerAutoConfiguration ... ${kieserver.dmn.enabled} || ${kieserver.drools.enabled} ... EL1041E` hatası alınır.
