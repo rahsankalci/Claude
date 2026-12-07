@@ -33,8 +33,9 @@ IntelliJ eklentisi (ağı açık bir makinede): `cd converter-intellij && ./grad
   README.md                        projenin dokümantasyonu: yapı, ark-bpm bağlantısı, süreç akışları, ProgramID'ler,
                                    REST uçları, kuyruk grupları, ayarlar, derleme/çalıştırma
   CONVERSION_REPORT.md             (aktivite eşlemesi, uyarılar, sonraki adımlar)
+  servis-eslemesi.properties       ProgramID -> endpoint / gRPC servis sınıfı / metot / request / response
   <artifactId>-kjar/               parent: ark-bpm kjar-parent   (packaging kjar)
-    src/main/resources/<paket>/    <SÜREÇ>.bpmn  (+ her Avrasya bloğu için <SÜREÇ>.<BLOK>.bpmn), Rest.wid
+    src/main/resources/<paket>/    <SÜREÇ>.bpmn  (+ her Avrasya bloğu için <SÜREÇ>.<BLOK>.bpmn)  (wid ark-bpm'den gelir)
     src/main/resources/META-INF/   kmodule.xml, kie-deployment-descriptor.xml (ark-bpm handler kaydı)
     src/main/java/<paket>/         model/AvrasyaContainer, surec/Surec        (KIE import'u yok)
   <artifactId>-service/            parent: ark-bpm-starter-parent
@@ -58,15 +59,35 @@ handler'lar ark-bpm-springboot'tan gelir. Eksik bir yetenek gerekirse ark-bpm'e 
 ### Servis görevleri: ark-bpm work item handler'ları
 Avrasya otomatik aktiviteleri, ark-bpm'in hazır handler'larına giden BPMN servis görevleridir (*Servis handler* sekmesi):
 
-| Seçim | taskName | Sınıf (varsayılan, doğrulanmalı) |
+| Seçim | taskName (`@Wid name`) | mvel (kie-deployment-descriptor) |
 |---|---|---|
-| REST (varsayılan) | `Rest` | `com.garantibbva.processarchitecture.springboot.wih.rest.RestWorkitemhandler` |
-| GRPC | `Grpc` | `com.garantibbva.processarchitecture.springboot.wih.grpc.GrpcWorkitemhandler` |
-| GRPC_ASYNC | `GrpcAsync` | `com.garantibbva.processarchitecture.springboot.wih.grpc.GrpcAsyncWorkitemhandler` |
+| GRPC (varsayılan) | `grpc` | `new com.garanti.ark.process.kie.workitemhandler.GrpcWorkitemhandler(classLoader)` |
+| GRPC_ASYNC | `asyncGrpc` | `new com.garanti.ark.process.kie.workitemhandler.GrpcAsyncWorkitemhandler()` |
+| REST (doğrulanmadı) | `rest` | `new com.garanti.ark.process.kie.workitemhandler.RestWorkitemhandler()` |
 
-Sınıf `kie-deployment-descriptor.xml`'e mvel ile yazılır; alan boş bırakılırsa kaydı ark-bpm'in yaptığı varsayılır.
-Görev parametreleri: girdi `ProgramID`, `ActivityName`, `Data` (konteyner); çıktı `Data`, `ServiceError`.
-`Data` / `ServiceError` adları sekmeden değiştirilebilir.
+Her servis görevine giden parametreler (adlar *parametre adları* alanından ark-bpm `InputParameters` /
+`OutputParameters` değerlerine göre ayarlanır):
+
+| Yön | Parametre | Değer |
+|---|---|---|
+| girdi | `ENDPOINT_NAME` | servis adı; host/port service `application.properties`'ten okunur |
+| girdi | `GRPC_SERVICE_CLASS`, `METHOD`, `REQUEST_CLASS`, `RESPONSE_CLASS` | ProgramID eşlemesinden |
+| girdi | `CONTENT_DATA` | süreç konteyneri |
+| çıktı | `RESULT` | yanıt (JSON metni, Map ya da nesne); konteynere derin birleştirilir |
+| çıktı | `STATUS`, `STATUS_MSG` | başarılı listesi (`OK,SUCCESS,0,200`) dışındaki Status → Hata Kuyruğu |
+
+**ProgramID eşlemesi:** her dönüşüm, projenin köküne `servis-eslemesi.properties` yazar:
+```properties
+116093.endpoint=avrasya
+116093.service-class=com.garanti....AvrasyaServiceGrpc
+116093.method=...
+116093.request-class=...
+116093.response-class=...
+```
+Dosyayı doldurup *Servis eşleşme dosyası* olarak verin (CLI: `--mapping`) ve yeniden Convert edin. Dosyada olmayan
+ProgramID'ler için sekmedeki varsayılanlar kullanılır (`{programId}` yer tutucusu desteklenir); zorunlu değer eksikse uyarı verilir.
+Async handler'ın `AutoComplete`, `Retries` gibi parametreleri *sabit ek parametreler* alanından verilir (`AutoComplete=true;Retries=3`).
+
 `--no-ark` / "ark-bpm'e bağla" kutusunu kapatmak doğrudan KIE 7.74 pom'ları ve kendi handler / controller kodunu üretir
 (yalnızca ark-bpm olmadan deneme/doğrulama için).
 

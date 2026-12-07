@@ -1,6 +1,8 @@
 package @@pkg@@.surec;
 
 import @@pkg@@.model.AvrasyaContainer;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Map;
 
 /**
  * @@processName@@ BPMN script / kosul yardimcilari (Avrasya kosul ve esleme dilinin karsiligi).
@@ -11,6 +13,10 @@ public final class Surec {
     public static final String ATLA = "ATLA";
     public static final String GRUP_VARSAYILAN = "@@defaultGroup@@";
     public static final String GRUP_HATA = "@@errorGroup@@";
+    /** ark-bpm handler'inin basarili sayilan Status degerleri. */
+    public static final String[] BASARILI_DURUMLAR = {@@successStatuses@@};
+
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private Surec() {
     }
@@ -75,5 +81,52 @@ public final class Surec {
     /** Kuyruk adi (grup) bossa varsayilan gruba duser. */
     public static String grup(String g) {
         return g == null || g.isBlank() ? GRUP_VARSAYILAN : g.trim();
+    }
+
+    /**
+     * ark-bpm handler'inin {@code Result} ciktisini konteynere yazar. Sonuc konteynerin kendisi, Map,
+     * JSON metni ya da herhangi bir nesne (JSON'a cevrilir) olabilir; alanlari konteynere derin birlestirilir
+     * (donmeyen alanlar korunur). Cevrilemeyen sonuc konteyneri degistirmez.
+     */
+    @SuppressWarnings("unchecked")
+    public static AvrasyaContainer sonucuYaz(AvrasyaContainer c, Object sonuc) {
+        if (sonuc == null) {
+            return c;
+        }
+        Map<String, Object> m;
+        try {
+            if (sonuc instanceof AvrasyaContainer) {
+                m = ((AvrasyaContainer) sonuc).toMap();
+            } else if (sonuc instanceof Map) {
+                m = (Map<String, Object>) sonuc;
+            } else if (sonuc instanceof CharSequence) {
+                String t = sonuc.toString().trim();
+                if (!t.startsWith("{")) {
+                    return c;
+                }
+                m = JSON.readValue(t, Map.class);
+            } else {
+                m = JSON.convertValue(sonuc, Map.class);
+            }
+        } catch (Exception e) {
+            return c;
+        }
+        c.merge(m);
+        return c;
+    }
+
+    /** Status basarili degilse hata mesaji (StatusMsg ya da Status), basariliysa {@code null}. */
+    public static String servisHatasi(String status, String mesaj) {
+        String s = norm(status);
+        if (s.isEmpty()) {
+            return null;
+        }
+        for (String ok : BASARILI_DURUMLAR) {
+            if (ok.equalsIgnoreCase(s)) {
+                return null;
+            }
+        }
+        String m = norm(mesaj);
+        return m.isEmpty() ? "Status " + s : s + ": " + m;
     }
 }

@@ -84,6 +84,32 @@ public class AvrasyaContainer implements Serializable {
         return p.isEmpty() ? new String[0] : p.split("/");
     }
 
+    /** Verilen agaci derin birlestirir (kok adiyla gelirse kok altina). Olmayan alanlar korunur. */
+    @SuppressWarnings("unchecked")
+    public void merge(Map<String, Object> other) {
+        if (other == null) {
+            return;
+        }
+        Map<String, Object> src = other;
+        if (src.size() == 1 && src.get(ROOT) instanceof Map) {
+            src = (Map<String, Object>) src.get(ROOT);
+        }
+        merge(data, src);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void merge(Map<String, Object> dst, Map<String, Object> src) {
+        for (Map.Entry<String, Object> e : src.entrySet()) {
+            Object v = e.getValue();
+            Object cur = dst.get(e.getKey());
+            if (v instanceof Map && cur instanceof Map) {
+                merge((Map<String, Object>) cur, (Map<String, Object>) v);
+            } else {
+                dst.put(e.getKey(), v instanceof Map ? deepCopy((Map<String, Object>) v) : v);
+            }
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private static LinkedHashMap<String, Object> deepCopy(Map<String, Object> src) {
         LinkedHashMap<String, Object> res = new LinkedHashMap<>();

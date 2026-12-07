@@ -38,6 +38,8 @@ public final class BpmnGenerator {
     private static final String CONTAINER_TYPE_ITEM = "_containerItem";
 
     private final ConverterOptions opt;
+    private final com.garantibbva.processarchitecture.converter.ServiceMapping mapping;
+    private final Set<String> mappingWarned = new java.util.HashSet<>();
     private final AvrasyaProcess proc;
     private final String pkg;
     private final String containerRoot;
@@ -52,6 +54,7 @@ public final class BpmnGenerator {
 
     public BpmnGenerator(ConverterOptions opt, AvrasyaProcess proc, String pkg, String containerRoot, List<String> warnings) {
         this.opt = opt;
+        this.mapping = new com.garantibbva.processarchitecture.converter.ServiceMapping(opt, warnings);
         this.proc = proc;
         this.pkg = pkg;
         this.containerRoot = containerRoot;
@@ -65,6 +68,10 @@ public final class BpmnGenerator {
                 "Avrasya " + proc.name + " (ACLID " + proc.aclId + ", CategoryID " + proc.categoryId + ", konteyner "
                         + proc.containerId + ")");
         return bpmn;
+    }
+
+    public com.garantibbva.processarchitecture.converter.ServiceMapping serviceMapping() {
+        return mapping;
     }
 
     public Set<String> programIds() {
@@ -396,8 +403,8 @@ public final class BpmnGenerator {
         }
         Node t = g.add(base, "task", a.name, 140, 70);
         t.attrs = " drools:taskName=\"" + xmlEscape(opt.effectiveTaskName()) + "\"";
-        t.pre = docAndMeta(a, scriptFor(a, null));
-        t.post = ioSpecService(t.id, pid, a.name);
+        t.pre = docAndMeta(a, scriptFor(a, null), opt.useArkBpm ? ARK_EXIT_SCRIPT : null);
+        t.post = opt.useArkBpm ? ioSpecServiceArk(t.id, pid, a.name) : ioSpecService(t.id, pid, a.name);
         Node chk = g.gateway(base + "_Kontrol", "Bitis Kosulu", false, true);
         Node err = g.add(base + "_Hata", "userTask", a.name + " - Hata Kuyrugu", 140, 70);
         errorTask(err, a, pid);
@@ -529,8 +536,8 @@ public final class BpmnGenerator {
     }
 
     private String ioSpecService(String id, String programId, String activityName) {
-        String dp = xmlEscape(opt.effectiveDataParam());
-        String er = xmlEscape(opt.effectiveErrorResult());
+        String dp = "Data";
+        String er = "ServiceError";
         StringBuilder io = new StringBuilder("<bpmn2:ioSpecification>\n");
         String[] strs = {"TaskName", "ProgramID", "ActivityName"};
         for (String s : strs) {
@@ -629,6 +636,77 @@ public final class BpmnGenerator {
     }
 
     private String docAndMeta(Act a, String script) {
+        return docAndMeta(a, script, null);
+    }
+
+    /** ark-bpm handler sonucu: Result -> konteyner, Status/StatusMsg -> serviceError. */
+    private static final String ARK_EXIT_SCRIPT =
+            "kcontext.setVariable(\"container\", Surec.sonucuYaz(Surec.container(kcontext.getVariable(\"container\")), kcontext.getVariable(\"servisSonucu\")));\n"
+            + "kcontext.setVariable(\"serviceError\", Surec.servisHatasi((String) kcontext.getVariable(\"servisDurum\"), (String) kcontext.getVariable(\"servisMesaj\")));";
+
+    private String ioSpecServiceArk(String id, String programId, String activityName) {
+        java.util.List<String[]> consts = new java.util.ArrayList<>(); // {ad, deger}
+        consts.add(new String[] {"TaskName", opt.effectiveTaskName()});
+        consts.add(new String[] {"ProgramID", programId});
+        consts.add(new String[] {"ActivityName", activityName});
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        for (int i = 0; i < com.garantibbva.processarchitecture.converter.ServiceMapping.KEYS.length; i++) {
+            String key = com.garantibbva.processarchitecture.converter.ServiceMapping.KEYS[i];
+            String val = mapping.get(programId, key);
+            if (val.isEmpty()) {
+                if (mapping.required(key)) {
+                    missing.add(key);
+                }
+                continue;
+            }
+            consts.add(new String[] {opt.param(com.garantibbva.processarchitecture.converter.ServiceMapping.PARAMS[i]), val});
+        }
+        if (!missing.isEmpty() && mappingWarned.add(programId)) {
+            warnings.add("ProgramID " + programId + " icin servis eslemesi eksik (" + String.join(", ", missing)
+                    + "): servis-eslemesi.properties dosyasini doldurup yeniden donusturun.");
+        }
+        for (java.util.Map.Entry<String, String> e : com.garantibbva.processarchitecture.converter.ServiceMapping.extraParams(opt.serviceExtraParams).entrySet()) {
+            consts.add(new String[] {e.getKey(), e.getValue()});
+        }
+        String content = xmlEscape(opt.param("CONTENT_DATA"));
+        String[][] outs = {{opt.param("RESULT"), "servisSonucu", "_ObjectItem", "java.lang.Object"},
+            {opt.param("STATUS"), "servisDurum", "_StringItem", "String"},
+            {opt.param("STATUS_MSG"), "servisMesaj", "_StringItem", "String"}};
+        StringBuilder io = new StringBuilder("<bpmn2:ioSpecification>\n");
+        for (int i = 0; i < consts.size(); i++) {
+            io.append("        <bpmn2:dataInput id=\"").append(id).append("_c").append(i).append("InputX\" drools:dtype=\"String\" itemSubjectRef=\"_StringItem\" name=\"")
+                    .append(xmlEscape(consts.get(i)[0])).append("\"/>\n");
+        }
+        io.append("        <bpmn2:dataInput id=\"").append(id).append("_DataInputX\" drools:dtype=\"").append(containerFqcn())
+                .append("\" itemSubjectRef=\"").append(CONTAINER_TYPE_ITEM).append("\" name=\"").append(content).append("\"/>\n");
+        for (int i = 0; i < outs.length; i++) {
+            io.append("        <bpmn2:dataOutput id=\"").append(id).append("_o").append(i).append("OutputX\" drools:dtype=\"").append(outs[i][3])
+                    .append("\" itemSubjectRef=\"").append(outs[i][2]).append("\" name=\"").append(xmlEscape(outs[i][0])).append("\"/>\n");
+        }
+        io.append("        <bpmn2:inputSet>");
+        for (int i = 0; i < consts.size(); i++) {
+            io.append("<bpmn2:dataInputRefs>").append(id).append("_c").append(i).append("InputX</bpmn2:dataInputRefs>");
+        }
+        io.append("<bpmn2:dataInputRefs>").append(id).append("_DataInputX</bpmn2:dataInputRefs></bpmn2:inputSet>\n");
+        io.append("        <bpmn2:outputSet>");
+        for (int i = 0; i < outs.length; i++) {
+            io.append("<bpmn2:dataOutputRefs>").append(id).append("_o").append(i).append("OutputX</bpmn2:dataOutputRefs>");
+        }
+        io.append("</bpmn2:outputSet>\n      </bpmn2:ioSpecification>\n");
+        for (int i = 0; i < consts.size(); i++) {
+            io.append("      ").append(assignConst(id, "c" + i, consts.get(i)[1])).append('\n');
+        }
+        io.append("      <bpmn2:dataInputAssociation><bpmn2:sourceRef>").append(CONTAINER_VAR).append("</bpmn2:sourceRef><bpmn2:targetRef>")
+                .append(id).append("_DataInputX</bpmn2:targetRef></bpmn2:dataInputAssociation>\n");
+        for (int i = 0; i < outs.length; i++) {
+            io.append("      <bpmn2:dataOutputAssociation><bpmn2:sourceRef>").append(id).append("_o").append(i)
+                    .append("OutputX</bpmn2:sourceRef><bpmn2:targetRef>").append(outs[i][1]).append("</bpmn2:targetRef></bpmn2:dataOutputAssociation>")
+                    .append(i < outs.length - 1 ? "\n" : "");
+        }
+        return io.toString();
+    }
+
+    private String docAndMeta(Act a, String script, String exitScript) {
         StringBuilder sb = new StringBuilder();
         String doc = (a.documentation.isBlank() ? a.description : a.documentation).replaceAll("\\s+", " ").trim();
         StringBuilder d = new StringBuilder(doc);
@@ -646,6 +724,10 @@ public final class BpmnGenerator {
         if (script != null) {
             sb.append("\n        <drools:onEntry-script scriptFormat=\"http://www.java.com/java\"><drools:script>")
                     .append(cdata(script)).append("</drools:script></drools:onEntry-script>");
+        }
+        if (exitScript != null) {
+            sb.append("\n        <drools:onExit-script scriptFormat=\"http://www.java.com/java\"><drools:script>")
+                    .append(cdata(exitScript)).append("</drools:script></drools:onExit-script>");
         }
         sb.append("\n      </bpmn2:extensionElements>");
         return sb.toString();
@@ -665,6 +747,9 @@ public final class BpmnGenerator {
                 + "exporterVersion=\"1.0\" targetNamespace=\"http://www.omg.org/bpmn20\">\n");
         x.append("  <bpmn2:itemDefinition id=\"" + CONTAINER_TYPE_ITEM + "\" structureRef=\"").append(containerFqcn()).append("\"/>\n");
         x.append("  <bpmn2:itemDefinition id=\"_StringItem\" structureRef=\"String\"/>\n");
+        if (opt.useArkBpm) {
+            x.append("  <bpmn2:itemDefinition id=\"_ObjectItem\" structureRef=\"java.lang.Object\"/>\n");
+        }
         x.append("  <bpmn2:process id=\"").append(xmlEscape(processId)).append("\" drools:packageName=\"").append(pkg)
                 .append("\" drools:version=\"1.0\" drools:adHoc=\"false\" name=\"").append(xmlEscape(displayName))
                 .append("\" isExecutable=\"true\" processType=\"Public\">\n");
@@ -678,6 +763,11 @@ public final class BpmnGenerator {
         x.append("    <bpmn2:property id=\"serviceError\" itemSubjectRef=\"_StringItem\" name=\"serviceError\"/>\n");
         x.append("    <bpmn2:property id=\"uHataKarar\" itemSubjectRef=\"_StringItem\" name=\"uHataKarar\"/>\n");
         x.append("    <bpmn2:property id=\"uGrup\" itemSubjectRef=\"_StringItem\" name=\"uGrup\"/>\n");
+        if (opt.useArkBpm) {
+            x.append("    <bpmn2:property id=\"servisSonucu\" itemSubjectRef=\"_ObjectItem\" name=\"servisSonucu\"/>\n");
+            x.append("    <bpmn2:property id=\"servisDurum\" itemSubjectRef=\"_StringItem\" name=\"servisDurum\"/>\n");
+            x.append("    <bpmn2:property id=\"servisMesaj\" itemSubjectRef=\"_StringItem\" name=\"servisMesaj\"/>\n");
+        }
 
         for (Node n : g.nodes) {
             x.append("    <bpmn2:").append(n.tag).append(" id=\"").append(n.id).append('"');

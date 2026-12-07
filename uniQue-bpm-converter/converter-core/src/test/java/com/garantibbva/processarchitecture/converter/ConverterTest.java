@@ -91,14 +91,18 @@ class ConverterTest {
 
     @Test
     void ebrBasicTestProducesConsistentProject() throws Exception {
-        ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", new ConverterOptions());
+        ConverterOptions eo = new ConverterOptions();
+        eo.defaultGrpcServiceClass = "com.ornek.AvrasyaServiceGrpc";
+        eo.defaultMethod = "call{programId}";
+        eo.defaultRequestClass = "com.ornek.Request";
+        ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", eo);
         assertEquals("ebr-basic-test", r.artifactId);
         assertTrue(r.warnings.isEmpty(), r.warnings::toString);
         String bpmnKey = r.files.keySet().stream().filter(k -> k.endsWith("EBR_BASIC_TEST.bpmn")).findFirst().orElseThrow();
         assertTrue(bpmnKey.contains("com/garantibbva/processarchitecture/ebrbasictest/"));
         assertBpmnConsistent("EBR", r.files.get(bpmnKey));
         String b = r.files.get(bpmnKey);
-        assertTrue(b.contains("drools:taskName=\"Rest\""), "ark-bpm REST handler'i");
+        assertTrue(b.contains("drools:taskName=\"grpc\""), "ark-bpm gRPC handler'i");
         assertTrue(b.contains("WQ_585") && b.contains("WQ_1131"), "hata kuyrugu gruplari");
         assertTrue(b.contains("Surec.eq(Surec.v(c, \"sGK_sALL/sGK_sWIP/status_code\"), \"0\")"), "EndCondition cevrildi");
         assertTrue(b.contains("54866") && b.contains("269812"));
@@ -196,22 +200,34 @@ class ConverterTest {
             }
         }
         String dd = r.files.entrySet().stream().filter(e -> e.getKey().endsWith("kie-deployment-descriptor.xml")).findFirst().orElseThrow().getValue();
-        assertTrue(dd.contains("<identifier>new com.garantibbva.processarchitecture.springboot.wih.rest.RestWorkitemhandler()</identifier>"), dd);
-        assertTrue(dd.contains("<name>Rest</name>"));
-        assertTrue(r.files.keySet().stream().anyMatch(k -> k.endsWith("/Rest.wid")));
+        assertTrue(dd.contains("<identifier>new com.garanti.ark.process.kie.workitemhandler.GrpcWorkitemhandler(classLoader)</identifier>"), dd);
+        assertTrue(dd.contains("<name>grpc</name>"));
+        assertFalse(r.files.keySet().stream().anyMatch(k -> k.endsWith(".wid")), "wid ark-bpm'den gelir");
+        assertTrue(r.warnings.stream().anyMatch(w -> w.contains("servis eslemesi eksik")), "eksik esleme uyarisi");
+        assertTrue(r.files.get(Converter.SERVICE_MAPPING).contains("116093.endpoint=avrasya"));
 
+        // eslesme dosyasi + async handler + ozel parametre adlari
+        Path map = Files.createTempFile("esleme", ".properties");
+        Files.writeString(map, "269812.endpoint=ebr-servis\n269812.service-class=com.x.EbrGrpc\n269812.method=durum\n"
+                + "269812.request-class=com.x.Req\n269812.response-class=com.x.Res\n");
         ConverterOptions g = new ConverterOptions();
         g.applyHandlerPreset("GRPC_ASYNC");
-        g.serviceDataParam = "Payload";
-        g.serviceHandlerClass = "";
+        g.programMappingFile = map.toString();
+        g.serviceParamNames = "ENDPOINT_NAME=Endpoint,CONTENT_DATA=Content";
+        g.serviceExtraParams = "AutoComplete=true";
+        g.serviceHandlerExpr = "";
         ConversionResult r2 = convert("EBR_BASIC_TEST.avrasya.xml", g);
         String b = r2.files.entrySet().stream().filter(e -> e.getKey().endsWith("EBR_BASIC_TEST.bpmn")).findFirst().orElseThrow().getValue();
-        assertTrue(b.contains("drools:taskName=\"GrpcAsync\""));
-        assertTrue(b.contains("name=\"Payload\""));
         assertBpmnConsistent("grpc", b);
+        assertTrue(b.contains("drools:taskName=\"asyncGrpc\""));
+        assertTrue(b.contains("name=\"Endpoint\"") && b.contains("<![CDATA[ebr-servis]]>") && b.contains("<![CDATA[com.x.EbrGrpc]]>"));
+        assertTrue(b.contains("name=\"Content\"") && b.contains("name=\"Result\"") && b.contains("name=\"StatusMsg\""));
+        assertTrue(b.contains("name=\"AutoComplete\""));
+        assertTrue(b.contains("onExit-script") && b.contains("Surec.sonucuYaz") && b.contains("Surec.servisHatasi"));
         String dd2 = r2.files.entrySet().stream().filter(e -> e.getKey().endsWith("kie-deployment-descriptor.xml")).findFirst().orElseThrow().getValue();
         assertTrue(dd2.contains("<work-item-handlers/>"));
-        assertTrue(r2.warnings.stream().anyMatch(w -> w.contains("Handler sinifi bos")));
+        assertTrue(r2.warnings.stream().anyMatch(w -> w.contains("mvel ifadesi bos")));
+        assertTrue(r2.files.get(Converter.SERVICE_MAPPING).contains("269812.method=durum"));
     }
 
     @Test
@@ -224,7 +240,8 @@ class ConverterTest {
                 "com.garantibbva.processarchitecture.springboot:ark-bpm-starter-parent:2.12.0-alpha.12",
                 "### ENCLAVE", "### Fircosoft", "IH_DAB_TANZIM_FC.FIRCOSOFT.bpmn", "| 116093 |", "WQ_587",
                 "Surec kimligi | `IH_DAB_TANZIM_FC`", "\"sExport_sWID\":{\"job_req_unit_num\":\"D1\"", "Java | 21",
-                "KIE / jBPM'e dogrudan hicbir bagimlilik", "RestWorkitemhandler", "| girdi | `ProgramID` |"}) {
+                "KIE / jBPM'e dogrudan hicbir bagimlilik", "GrpcWorkitemhandler(classLoader)", "| 116093 |", "**eksik**",
+                "servis-eslemesi.properties"}) {
             assertTrue(doc.contains(s), "dokumanda yok: " + s);
         }
         assertTrue(r.files.get("CONVERSION_REPORT.md") != null);

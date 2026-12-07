@@ -51,9 +51,9 @@ final class Report {
         md.append("1. `").append(res.artifactId).append("-kjar/pom.xml` ve `").append(res.artifactId)
                 .append("-service/pom.xml` icindeki ark-bpm parent / bagimlilik koordinatlarini ark-bpm reposundaki gercek pom.xml'lerle dogrulayin.\n");
         if (o.useArkBpm) {
-            md.append("2. Servis gorevleri ark-bpm `").append(o.effectiveTaskName()).append("` handler'ina baglidir: parametre adlarini (`ProgramID`, `ActivityName`, `")
-                    .append(o.effectiveDataParam()).append("`, `").append(o.effectiveErrorResult())
-                    .append("`) handler'in bekledikleriyle karsilastirin; ProgramID adreslerini ark-bpm handler ayarlarina girin.\n");
+            md.append("2. `").append(Converter.SERVICE_MAPPING).append("` dosyasinda her ProgramID icin endpoint, gRPC servis sinifi, metot ve ")
+                    .append("request/response siniflarini doldurun; donusturucuye verip yeniden Convert edin. Endpoint host/port bilgilerini ")
+                    .append("service `application.properties` dosyasina ark-bpm anahtarlariyla ekleyin.\n");
         } else {
             md.append("2. `").append(res.artifactId).append("-service/src/main/resources/application.properties` icinde ProgramID servis adreslerini girin; ")
                     .append("mainframe'e gidip geri donen programlar icin `.mode=async` yapin.\n");

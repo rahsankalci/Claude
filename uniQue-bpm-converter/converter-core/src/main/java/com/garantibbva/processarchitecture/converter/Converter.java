@@ -31,6 +31,8 @@ public final class Converter {
 
     /** Uretilen projenin dokumantasyonu (proje kokunde). */
     public static final String DOCUMENTATION = "README.md";
+    /** ProgramID -> handler parametreleri (doldurulup donusturucuye geri verilir). */
+    public static final String SERVICE_MAPPING = "servis-eslemesi.properties";
 
     private final ConverterOptions opt;
 
@@ -81,17 +83,35 @@ public final class Converter {
                 : "anahtar = " + String.join(" : ", keyPaths));
         v.put("programProps", programProps(gen));
         boolean ark = opt.useArkBpm;
-        String handlerClass = ark ? opt.serviceHandlerClass.trim() : pkg + ".handler.AvrasyaServiceWorkItemHandler";
+        String handlerExpr = ark ? opt.serviceHandlerExpr.trim() : "new " + pkg + ".handler.AvrasyaServiceWorkItemHandler()";
         v.put("taskName", opt.effectiveTaskName());
-        v.put("dataParam", opt.effectiveDataParam());
-        v.put("errorResult", opt.effectiveErrorResult());
-        v.put("taskDisplay", ark ? "Avrasya Servis (" + opt.effectiveTaskName() + ")" : "Avrasya Servis");
-        v.put("taskDescription", ark
-                ? "Avrasya ProgramID servisini ark-bpm " + opt.effectiveTaskName() + " work item handler'i ile cagirir"
-                : "Avrasya ProgramID servisini REST ile cagirir (bkz. AvrasyaServiceWorkItemHandler)");
-        v.put("defaultHandler", handlerClass.isEmpty() ? "" : "    \"defaultHandler\" : \"mvel: new " + handlerClass + "()\",\n");
-        v.put("handlerClassDoc", handlerClass.isEmpty() ? "ark-bpm tarafindan kaydedilir" : handlerClass);
-        v.put("workItemHandlers", workItemHandlers(opt.effectiveTaskName(), handlerClass, gen));
+        v.put("dataParam", "Data");
+        v.put("errorResult", "ServiceError");
+        v.put("taskDisplay", "Avrasya Servis");
+        v.put("taskDescription", "Avrasya ProgramID servisini REST ile cagirir (bkz. AvrasyaServiceWorkItemHandler)");
+        v.put("defaultHandler", "    \"defaultHandler\" : \"mvel: " + handlerExpr + "\",\n");
+        v.put("handlerClassDoc", handlerExpr.isEmpty() ? "ark-bpm tarafindan kaydedilir" : handlerExpr);
+        v.put("workItemHandlers", workItemHandlers(opt.effectiveTaskName(), handlerExpr, gen));
+        StringBuilder ok = new StringBuilder();
+        for (String st : opt.successStatuses.split(",")) {
+            if (!st.isBlank()) {
+                ok.append(ok.length() > 0 ? ", " : "").append('"').append(st.trim().replace("\\", "").replace("\"", "")).append('"');
+            }
+        }
+        v.put("successStatuses", ok.toString());
+        StringBuilder eps = new StringBuilder();
+        java.util.Set<String> seen = new java.util.TreeSet<>();
+        for (String id : gen.programIds()) {
+            String ep = gen.serviceMapping().get(id, "endpoint");
+            if (!ep.isEmpty() && seen.add(ep)) {
+                eps.append("#   ").append(ep).append('\n');
+            }
+        }
+        v.put("endpointList", eps.length() == 0 ? "#   -\n" : eps.toString());
+        v.put("paramDoc", "ProgramID, ActivityName, " + opt.param("ENDPOINT_NAME") + ", " + opt.param("GRPC_SERVICE_CLASS") + ", "
+                + opt.param("METHOD") + ", " + opt.param("REQUEST_CLASS") + ", " + opt.param("RESPONSE_CLASS") + ", "
+                + opt.param("CONTENT_DATA") + " (surec konteyneri) -> donus: " + opt.param("RESULT") + ", " + opt.param("STATUS")
+                + ", " + opt.param("STATUS_MSG"));
         v.put("serviceParent", opt.serviceParentGroupId + ":" + opt.serviceParentArtifactId + ":" + opt.serviceParentVersion);
         v.put("kjarParent", opt.kjarParentGroupId + ":" + opt.kjarParentArtifactId + ":" + opt.kjarParentVersion);
         StringBuilder pl = new StringBuilder();
@@ -104,8 +124,9 @@ public final class Converter {
         for (Map.Entry<String, String> e : processes.entrySet()) {
             res.files.put(kjar + "src/main/resources/" + pkgPath + "/" + e.getKey() + ".bpmn", e.getValue());
         }
-        res.files.put(kjar + "src/main/resources/" + pkgPath + "/" + Names.pascal(opt.effectiveTaskName()) + ".wid",
-                Templates.render("AvrasyaService.wid.tpl", v));
+        if (!ark) {
+            res.files.put(kjar + "src/main/resources/" + pkgPath + "/AvrasyaService.wid", Templates.render("AvrasyaService.wid.tpl", v));
+        }
         res.files.put(kjar + "src/main/resources/META-INF/kmodule.xml", Templates.render("kmodule.xml.tpl", v));
         res.files.put(kjar + "src/main/resources/META-INF/kie-deployment-descriptor.xml",
                 Templates.render("kie-deployment-descriptor.xml.tpl", v));
@@ -117,8 +138,9 @@ public final class Converter {
             res.files.put(svc + "src/main/java/" + pkgPath + "/service/" + className + "Application.java",
                     Templates.render("Application-ark.java.tpl", v));
             res.files.put(svc + "src/main/resources/application.properties", Templates.render("application-ark.properties.tpl", v));
-            if (handlerClass.isEmpty()) {
-                res.warnings.add("Handler sinifi bos: '" + opt.effectiveTaskName() + "' handler'inin ark-bpm tarafindan kaydedildigini dogrulayin.");
+            res.files.put(SERVICE_MAPPING, gen.serviceMapping().render(gen.programIds(), gen.programNames()));
+            if (handlerExpr.isEmpty()) {
+                res.warnings.add("Handler mvel ifadesi bos: '" + opt.effectiveTaskName() + "' handler'inin ark-bpm tarafindan kaydedildigini dogrulayin.");
             }
         } else {
             res.files.put(kjar + "src/main/java/" + pkgPath + "/handler/AvrasyaServiceWorkItemHandler.java",
@@ -220,9 +242,9 @@ public final class Converter {
         return res;
     }
 
-    private static String workItemHandlers(String name, String handlerClass, BpmnGenerator gen) {
+    private static String workItemHandlers(String name, String handlerExpr, BpmnGenerator gen) {
         String ids = gen.programIds().isEmpty() ? "-" : String.join(", ", gen.programIds());
-        if (handlerClass.isEmpty()) {
+        if (handlerExpr.isEmpty()) {
             return "  <!-- '" + name + "' work item handler'i ark-bpm tarafindan kaydedilir (ProgramID: " + ids + ") -->\n"
                     + "  <work-item-handlers/>\n";
         }
@@ -230,7 +252,7 @@ public final class Converter {
                 + "    <!-- Avrasya otomatik aktiviteleri (ProgramID: " + ids + ") -->\n"
                 + "    <work-item-handler>\n"
                 + "      <resolver>mvel</resolver>\n"
-                + "      <identifier>new " + handlerClass + "()</identifier>\n"
+                + "      <identifier>" + Names.xmlEscape(handlerExpr) + "</identifier>\n"
                 + "      <parameters/>\n"
                 + "      <name>" + Names.xmlEscape(name) + "</name>\n"
                 + "    </work-item-handler>\n"

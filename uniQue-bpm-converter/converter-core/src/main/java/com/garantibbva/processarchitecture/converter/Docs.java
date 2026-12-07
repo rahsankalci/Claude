@@ -151,25 +151,38 @@ final class Docs {
             md.append("Bu surecte otomatik (servis) aktivite yok.\n");
         } else {
             if (ark) {
-                String cls = c.o.serviceHandlerClass.isBlank() ? "ark-bpm tarafindan kaydedilir" : "`" + c.o.serviceHandlerClass.trim() + "`";
+                ServiceMapping sm = c.gen.serviceMapping();
+                String expr = c.o.serviceHandlerExpr.isBlank() ? "ark-bpm tarafindan kaydedilir" : "`" + c.o.serviceHandlerExpr.trim() + "`";
                 md.append("Servis gorevleri ark-bpm'in work item handler'i ile calisir; bu projede handler kodu yoktur.\n\n");
                 md.append("| | |\n|---|---|\n");
                 row(md, "Handler tipi", c.o.serviceHandler);
                 row(md, "taskName", "`" + c.o.effectiveTaskName() + "`");
-                row(md, "Sinif", cls);
-                row(md, "Kayit", c.o.serviceHandlerClass.isBlank() ? "ark-bpm (descriptor'da yok)" : "`kie-deployment-descriptor.xml` (mvel)");
+                row(md, "Handler", expr);
+                row(md, "Kayit", c.o.serviceHandlerExpr.isBlank() ? "ark-bpm (descriptor'da yok)" : "`kie-deployment-descriptor.xml` (mvel)");
                 md.append("\nHer servis gorevinin parametreleri:\n\n| Yon | Ad | Deger |\n|---|---|---|\n");
-                md.append("| girdi | `ProgramID` | Avrasya program numarasi |\n");
-                md.append("| girdi | `ActivityName` | Avrasya aktivite adi |\n");
-                md.append("| girdi | `").append(c.o.effectiveDataParam()).append("` | surec konteyneri (`container`) |\n");
-                md.append("| cikti | `").append(c.o.effectiveDataParam()).append("` | guncel konteyner -> `container` |\n");
-                md.append("| cikti | `").append(c.o.effectiveErrorResult()).append("` | teknik hata mesaji (bos = basarili) -> Hata Kuyrugu |\n\n");
-                md.append("| ProgramID | Aktivite(ler) |\n|---|---|\n");
-                for (String id : c.gen.programIds()) {
-                    md.append("| ").append(id).append(" | ").append(esc(c.gen.programNames().getOrDefault(id, ""))).append(" |\n");
+                md.append("| girdi | `").append(c.o.param("ENDPOINT_NAME")).append("` | servis adi; host/port `application.properties`'ten |\n");
+                md.append("| girdi | `").append(c.o.param("GRPC_SERVICE_CLASS")).append("`, `").append(c.o.param("METHOD")).append("`, `")
+                        .append(c.o.param("REQUEST_CLASS")).append("`, `").append(c.o.param("RESPONSE_CLASS")).append("` | ProgramID eslemesinden |\n");
+                md.append("| girdi | `").append(c.o.param("CONTENT_DATA")).append("` | surec konteyneri (`container`) |\n");
+                md.append("| girdi | `ProgramID`, `ActivityName` | Avrasya bilgisi (izleme) |\n");
+                if (!c.o.serviceExtraParams.isBlank()) {
+                    md.append("| girdi | sabit | `").append(esc(c.o.serviceExtraParams)).append("` |\n");
                 }
-                md.append("\nProgramID'lerin servis adresleri, zaman asimi, yetkilendirme ve asenkron (mainframe geri donuslu) cagri ")
-                        .append("ayarlari ark-bpm handler'inin ayarlaridir.\n");
+                md.append("| cikti | `").append(c.o.param("RESULT")).append("` | yanit; konteynere birlestirilir (`Surec.sonucuYaz`) |\n");
+                md.append("| cikti | `").append(c.o.param("STATUS")).append("`, `").append(c.o.param("STATUS_MSG"))
+                        .append("` | `").append(c.o.successStatuses).append("` disindaki Status -> Hata Kuyrugu |\n\n");
+                md.append("ProgramID eslemesi ([").append(Converter.SERVICE_MAPPING).append("](").append(Converter.SERVICE_MAPPING).append(")):\n\n");
+                md.append("| ProgramID | Aktivite(ler) | Endpoint | Servis sinifi | Metot | Request | Response |\n|---|---|---|---|---|---|---|\n");
+                for (String id : c.gen.programIds()) {
+                    md.append("| ").append(id).append(" | ").append(esc(c.gen.programNames().getOrDefault(id, "")));
+                    for (String k : ServiceMapping.KEYS) {
+                        String val = sm.get(id, k);
+                        md.append(" | ").append(val.isEmpty() ? (sm.required(k) ? "**eksik**" : "-") : "`" + esc(val) + "`");
+                    }
+                    md.append(" |\n");
+                }
+                md.append("\nEksik degerler icin `").append(Converter.SERVICE_MAPPING).append("` dosyasini doldurun, donusturucude ")
+                        .append("*Servis eslesme dosyasi* olarak verin ve yeniden Convert edin.\n");
             } else {
                 md.append("| ProgramID | Aktivite(ler) | Adres ayari |\n|---|---|---|\n");
                 for (String id : c.gen.programIds()) {
@@ -239,7 +252,8 @@ final class Docs {
             md.append("\n## Ayarlar\n\n`").append(a).append("-service/src/main/resources/application.properties` yalnizca bu surece ozel ")
                     .append("bilgileri tasir. Surec motoru, veritabani, guvenlik ve servis cagri ayarlarinin anahtarlari ark-bpm'dedir.\n\n");
             md.append("Donusturucude degistirilebilenler (*ark-bpm baglantisi* sekmesi): handler tipi (REST / gRPC / gRPC async), ")
-                    .append("`taskName`, handler sinifi, konteyner ve hata parametre adlari.\n");
+                    .append("`taskName`, handler mvel ifadesi, handler parametre adlari, basarili Status degerleri, sabit ek parametreler ")
+                    .append("ve ProgramID eslesme dosyasi (`").append(Converter.SERVICE_MAPPING).append("`).\n");
         } else {
             md.append("\n## Ayarlar\n\n`").append(a).append("-service/src/main/resources/application.properties` ")
                     .append("(her anahtar ortam degiskeni olarak da verilebilir: `avrasya.service.base-url` -> `AVRASYA_SERVICE_BASE_URL`).\n\n");

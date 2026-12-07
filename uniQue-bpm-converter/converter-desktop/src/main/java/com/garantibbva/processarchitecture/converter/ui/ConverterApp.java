@@ -61,11 +61,18 @@ public final class ConverterApp extends JFrame {
     private final JTextField svcDeps = new JTextField();
     private final JTextField kjarDeps = new JTextField();
     private final JTextField kieVersion = new JTextField();
-    private final javax.swing.JComboBox<String> handlerType = new javax.swing.JComboBox<>(new String[] {"REST", "GRPC", "GRPC_ASYNC"});
+    private final javax.swing.JComboBox<String> handlerType = new javax.swing.JComboBox<>(new String[] {"GRPC", "GRPC_ASYNC", "REST"});
     private final JTextField taskName = new JTextField();
-    private final JTextField handlerClass = new JTextField();
-    private final JTextField dataParam = new JTextField();
-    private final JTextField errorResult = new JTextField();
+    private final JTextField handlerExpr = new JTextField();
+    private final JTextField mappingFile = new JTextField();
+    private final JTextField defEndpoint = new JTextField();
+    private final JTextField defServiceClass = new JTextField();
+    private final JTextField defMethod = new JTextField();
+    private final JTextField defRequest = new JTextField();
+    private final JTextField defResponse = new JTextField();
+    private final JTextField paramNames = new JTextField();
+    private final JTextField extraParams = new JTextField();
+    private final JTextField successStatuses = new JTextField();
     private final JTextArea log = new JTextArea();
     private final DefaultListModel<String> fileModel = new DefaultListModel<>();
     private final JList<String> fileList = new JList<>(fileModel);
@@ -95,9 +102,12 @@ public final class ConverterApp extends JFrame {
         arkWrap.add(ark, BorderLayout.CENTER);
         settings.addTab("Proje", project);
         settings.addTab("ark-bpm baglantisi", arkWrap);
-        JPanel handler = form(new String[] {"taskName (ark-bpm handler adi)", "handler sinifi (bos: ark-bpm kaydeder)",
-                        "konteyner parametresi", "hata sonucu parametresi"},
-                taskName, handlerClass, dataParam, errorResult);
+        JPanel handler = form(new String[] {"taskName (@Wid name)", "handler mvel (bos: ark-bpm kaydeder)",
+                        "Servis eslesme dosyasi (ProgramID.endpoint=...)", "varsayilan endpoint ({programId})",
+                        "varsayilan gRPC servis sinifi", "varsayilan metot", "varsayilan request sinifi", "varsayilan response sinifi",
+                        "parametre adlari (SABIT=ad,...)", "sabit ek parametreler (Ad=deger;...)", "basarili Status degerleri"},
+                taskName, handlerExpr, mappingFile, defEndpoint, defServiceClass, defMethod, defRequest, defResponse,
+                paramNames, extraParams, successStatuses);
         JPanel handlerTop = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
         handlerTop.add(new JLabel("Servis cagrisi (ark-bpm-springboot-wih-*)"));
         handlerTop.add(handlerType);
@@ -105,8 +115,14 @@ public final class ConverterApp extends JFrame {
             ConverterOptions t = new ConverterOptions();
             t.applyHandlerPreset((String) handlerType.getSelectedItem());
             taskName.setText(t.serviceTaskName);
-            handlerClass.setText(t.serviceHandlerClass);
+            handlerExpr.setText(t.serviceHandlerExpr);
         });
+        handlerTop.add(button("Eslesme dosyasi sec...", e -> {
+            JFileChooser fc = new JFileChooser();
+            if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+                mappingFile.setText(fc.getSelectedFile().getAbsolutePath());
+            }
+        }));
         JPanel handlerWrap = new JPanel(new BorderLayout());
         handlerWrap.add(handlerTop, BorderLayout.NORTH);
         handlerWrap.add(handler, BorderLayout.CENTER);
@@ -227,9 +243,16 @@ public final class ConverterApp extends JFrame {
         kieVersion.setText(o.kieVersion);
         handlerType.setSelectedItem(o.serviceHandler);
         taskName.setText(o.serviceTaskName);
-        handlerClass.setText(o.serviceHandlerClass);
-        dataParam.setText(o.serviceDataParam);
-        errorResult.setText(o.serviceErrorResult);
+        handlerExpr.setText(o.serviceHandlerExpr);
+        mappingFile.setText(o.programMappingFile);
+        defEndpoint.setText(o.defaultEndpoint);
+        defServiceClass.setText(o.defaultGrpcServiceClass);
+        defMethod.setText(o.defaultMethod);
+        defRequest.setText(o.defaultRequestClass);
+        defResponse.setText(o.defaultResponseClass);
+        paramNames.setText(o.serviceParamNames);
+        extraParams.setText(o.serviceExtraParams);
+        successStatuses.setText(o.successStatuses);
     }
 
     private ConverterOptions options() {
@@ -250,9 +273,16 @@ public final class ConverterApp extends JFrame {
         o.kieVersion = kieVersion.getText().trim();
         o.serviceHandler = (String) handlerType.getSelectedItem();
         o.serviceTaskName = taskName.getText().trim();
-        o.serviceHandlerClass = handlerClass.getText().trim();
-        o.serviceDataParam = dataParam.getText().trim();
-        o.serviceErrorResult = errorResult.getText().trim();
+        o.serviceHandlerExpr = handlerExpr.getText().trim();
+        o.programMappingFile = mappingFile.getText().trim();
+        o.defaultEndpoint = defEndpoint.getText().trim();
+        o.defaultGrpcServiceClass = defServiceClass.getText().trim();
+        o.defaultMethod = defMethod.getText().trim();
+        o.defaultRequestClass = defRequest.getText().trim();
+        o.defaultResponseClass = defResponse.getText().trim();
+        o.serviceParamNames = paramNames.getText().trim();
+        o.serviceExtraParams = extraParams.getText().trim();
+        o.successStatuses = successStatuses.getText().trim();
         return o;
     }
 

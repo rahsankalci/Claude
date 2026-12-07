@@ -6,7 +6,7 @@ import java.nio.file.Paths;
 
 /**
  * Komut satiri: {@code java -jar converter-core.jar <avrasya.xml> <cikti-klasoru> [--no-ark] [--group g] [--artifact a]
- * [--package p] [--version v] [--config dosya.properties]}
+ * [--package p] [--version v] [--config dosya.properties] [--mapping f] [--handler GRPC|GRPC_ASYNC|REST]}
  */
 public final class Cli {
     private Cli() {
@@ -15,7 +15,7 @@ public final class Cli {
     public static void main(String[] args) throws Exception {
         if (args.length < 2) {
             System.err.println("Kullanim: <avrasya.xml> <cikti-klasoru> [--config f.properties] [--group g] [--artifact a]"
-                    + " [--package p] [--version v] [--no-ark]");
+                    + " [--package p] [--version v] [--mapping servis-eslemesi.properties] [--handler GRPC|GRPC_ASYNC|REST] [--no-ark]");
             System.exit(2);
         }
         Path cfg = null;
@@ -32,6 +32,8 @@ public final class Cli {
                 case "--package": o.basePackage = args[++i]; break;
                 case "--version": o.version = args[++i]; break;
                 case "--no-ark": o.useArkBpm = false; break;
+                case "--mapping": o.programMappingFile = args[++i]; break;
+                case "--handler": o.applyHandlerPreset(args[++i].toUpperCase()); break;
                 case "--config": i++; break;
                 default: System.err.println("Bilinmeyen secenek: " + args[i]); System.exit(2);
             }

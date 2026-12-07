@@ -43,23 +43,39 @@ public final class ConverterOptions {
     /** kjar'a eklenecek ark-bpm kutuphaneleri (orn. kjar-common). Bos olabilir. */
     public String kjarDependencies = "";
 
-    // ---- servis cagrisi: ark-bpm-springboot-wih-rest / -wih-grpc work item handler'lari
-    /** REST, GRPC ya da GRPC_ASYNC: hazir ayar (arayuzde secilir; ad ve sinifi doldurur). */
-    public String serviceHandler = "REST";
-    /** BPMN servis gorevinin drools:taskName degeri = ark-bpm handler'inin kayitli adi. */
-    public String serviceTaskName = "Rest";
-    /** Handler sinifi (kie-deployment-descriptor'a mvel ile yazilir). Bos: kaydi ark-bpm yapar, descriptor'a yazilmaz. */
-    public String serviceHandlerClass = "com.garantibbva.processarchitecture.springboot.wih.rest.RestWorkitemhandler";
-    /** Handler'a giden konteyner parametresinin / donen sonucun adi. */
-    public String serviceDataParam = "Data";
-    /** Handler'in teknik hata mesajini dondurdugu sonuc parametresi. */
-    public String serviceErrorResult = "ServiceError";
+    // ---- servis cagrisi: ark-bpm work item handler'lari (com.garanti.ark.process.kie.workitemhandler)
+    /** GRPC, GRPC_ASYNC ya da REST: hazir ayar (arayuzde secilir; ad ve mvel ifadesini doldurur). */
+    public String serviceHandler = "GRPC";
+    /** BPMN servis gorevinin drools:taskName degeri = handler'in @Wid name degeri. */
+    public String serviceTaskName = "grpc";
+    /** kie-deployment-descriptor'a yazilan mvel ifadesi. Bos: kaydi ark-bpm yapar, descriptor'a yazilmaz. */
+    public String serviceHandlerExpr = "new com.garanti.ark.process.kie.workitemhandler.GrpcWorkitemhandler(classLoader)";
+    /**
+     * Handler parametre sabitlerinin (InputParameters / OutputParameters) gercek adlari.
+     * Ark-bpm'deki sabit degerleriyle ayni olmali.
+     */
+    public String serviceParamNames = DEFAULT_PARAM_NAMES;
+    public static final String DEFAULT_PARAM_NAMES = "ENDPOINT_NAME=EndpointName,GRPC_SERVICE_CLASS=GrpcServiceClass,METHOD=Method,"
+            + "REQUEST_CLASS=RequestClass,RESPONSE_CLASS=ResponseClass,CONTENT_DATA=ContentData,"
+            + "RESULT=Result,STATUS=Status,STATUS_MSG=StatusMsg";
+    /** Her servis gorevine eklenecek sabit parametreler: "Ad=deger;Ad2=deger2". */
+    public String serviceExtraParams = "";
+    /** Basarili sayilan Status degerleri (virgullu, buyuk/kucuk harf duyarsiz). Bos Status da basarili sayilir. */
+    public String successStatuses = "OK,SUCCESS,0,200";
+    /** ProgramID eslesme dosyasi (properties: {@code <ProgramID>.endpoint=...}); bos olabilir. */
+    public String programMappingFile = "";
+    /** Eslesme dosyasinda olmayan ProgramID'ler icin varsayilanlar; {programId} yer tutucusu kullanilabilir. */
+    public String defaultEndpoint = "avrasya";
+    public String defaultGrpcServiceClass = "";
+    public String defaultMethod = "";
+    public String defaultRequestClass = "";
+    public String defaultResponseClass = "";
 
-    /** Hazir handler ayarlari: {tip, taskName, sinif}. */
+    /** Hazir handler ayarlari: {tip, taskName, mvel}. REST degerleri dogrulanmadi. */
     public static final String[][] HANDLER_PRESETS = {
-        {"REST", "Rest", "com.garantibbva.processarchitecture.springboot.wih.rest.RestWorkitemhandler"},
-        {"GRPC", "Grpc", "com.garantibbva.processarchitecture.springboot.wih.grpc.GrpcWorkitemhandler"},
-        {"GRPC_ASYNC", "GrpcAsync", "com.garantibbva.processarchitecture.springboot.wih.grpc.GrpcAsyncWorkitemhandler"},
+        {"GRPC", "grpc", "new com.garanti.ark.process.kie.workitemhandler.GrpcWorkitemhandler(classLoader)"},
+        {"GRPC_ASYNC", "asyncGrpc", "new com.garanti.ark.process.kie.workitemhandler.GrpcAsyncWorkitemhandler()"},
+        {"REST", "rest", "new com.garanti.ark.process.kie.workitemhandler.RestWorkitemhandler()"},
     };
 
     /** Secilen hazir ayari uygular (bilinmeyen tipte bir sey yapmaz). */
@@ -68,7 +84,7 @@ public final class ConverterOptions {
             if (p[0].equals(type)) {
                 serviceHandler = p[0];
                 serviceTaskName = p[1];
-                serviceHandlerClass = p[2];
+                serviceHandlerExpr = p[2];
             }
         }
     }
@@ -78,12 +94,11 @@ public final class ConverterOptions {
         return useArkBpm ? serviceTaskName.trim() : "AvrasyaService";
     }
 
-    public String effectiveDataParam() {
-        return useArkBpm && !serviceDataParam.isBlank() ? serviceDataParam.trim() : "Data";
-    }
-
-    public String effectiveErrorResult() {
-        return useArkBpm && !serviceErrorResult.isBlank() ? serviceErrorResult.trim() : "ServiceError";
+    /** Handler parametresinin gercek adi (sabit adi bilinmiyorsa sabitin kendisi). */
+    public String param(String constant) {
+        java.util.Map<String, String> m = ServiceMapping.paramNames(DEFAULT_PARAM_NAMES);
+        m.putAll(ServiceMapping.paramNames(serviceParamNames));
+        return m.getOrDefault(constant, constant);
     }
 
     // ---- dogrudan KIE modu (useArkBpm=false)
@@ -112,9 +127,16 @@ public final class ConverterOptions {
         p.setProperty("kjarDependencies", kjarDependencies);
         p.setProperty("serviceHandler", serviceHandler);
         p.setProperty("serviceTaskName", serviceTaskName);
-        p.setProperty("serviceHandlerClass", serviceHandlerClass);
-        p.setProperty("serviceDataParam", serviceDataParam);
-        p.setProperty("serviceErrorResult", serviceErrorResult);
+        p.setProperty("serviceHandlerExpr", serviceHandlerExpr);
+        p.setProperty("serviceParamNames", serviceParamNames);
+        p.setProperty("serviceExtraParams", serviceExtraParams);
+        p.setProperty("successStatuses", successStatuses);
+        p.setProperty("programMappingFile", programMappingFile);
+        p.setProperty("defaultEndpoint", defaultEndpoint);
+        p.setProperty("defaultGrpcServiceClass", defaultGrpcServiceClass);
+        p.setProperty("defaultMethod", defaultMethod);
+        p.setProperty("defaultRequestClass", defaultRequestClass);
+        p.setProperty("defaultResponseClass", defaultResponseClass);
         p.setProperty("kieVersion", kieVersion);
         p.setProperty("defaultGroup", defaultGroup);
         p.setProperty("errorGroup", errorGroup);
@@ -149,9 +171,16 @@ public final class ConverterOptions {
         o.kjarDependencies = p.getProperty("kjarDependencies", o.kjarDependencies);
         o.serviceHandler = p.getProperty("serviceHandler", o.serviceHandler);
         o.serviceTaskName = p.getProperty("serviceTaskName", o.serviceTaskName);
-        o.serviceHandlerClass = p.getProperty("serviceHandlerClass", o.serviceHandlerClass);
-        o.serviceDataParam = p.getProperty("serviceDataParam", o.serviceDataParam);
-        o.serviceErrorResult = p.getProperty("serviceErrorResult", o.serviceErrorResult);
+        o.serviceHandlerExpr = p.getProperty("serviceHandlerExpr", o.serviceHandlerExpr);
+        o.serviceParamNames = p.getProperty("serviceParamNames", o.serviceParamNames);
+        o.serviceExtraParams = p.getProperty("serviceExtraParams", o.serviceExtraParams);
+        o.successStatuses = p.getProperty("successStatuses", o.successStatuses);
+        o.programMappingFile = p.getProperty("programMappingFile", o.programMappingFile);
+        o.defaultEndpoint = p.getProperty("defaultEndpoint", o.defaultEndpoint);
+        o.defaultGrpcServiceClass = p.getProperty("defaultGrpcServiceClass", o.defaultGrpcServiceClass);
+        o.defaultMethod = p.getProperty("defaultMethod", o.defaultMethod);
+        o.defaultRequestClass = p.getProperty("defaultRequestClass", o.defaultRequestClass);
+        o.defaultResponseClass = p.getProperty("defaultResponseClass", o.defaultResponseClass);
         o.kieVersion = p.getProperty("kieVersion", o.kieVersion);
         o.defaultGroup = p.getProperty("defaultGroup", o.defaultGroup);
         o.errorGroup = p.getProperty("errorGroup", o.errorGroup);
@@ -166,8 +195,7 @@ public final class ConverterOptions {
         o.kjarParentGroupId = kjarParentGroupId; o.kjarParentArtifactId = kjarParentArtifactId; o.kjarParentVersion = kjarParentVersion;
         o.serviceParentGroupId = serviceParentGroupId; o.serviceParentArtifactId = serviceParentArtifactId; o.serviceParentVersion = serviceParentVersion;
         o.serviceDependencies = serviceDependencies; o.kjarDependencies = kjarDependencies;
-        o.serviceHandler = serviceHandler; o.serviceTaskName = serviceTaskName; o.serviceHandlerClass = serviceHandlerClass;
-        o.serviceDataParam = serviceDataParam; o.serviceErrorResult = serviceErrorResult;
+        o.serviceHandler = serviceHandler; o.serviceTaskName = serviceTaskName; o.serviceHandlerExpr = serviceHandlerExpr; o.serviceParamNames = serviceParamNames; o.serviceExtraParams = serviceExtraParams; o.successStatuses = successStatuses; o.programMappingFile = programMappingFile; o.defaultEndpoint = defaultEndpoint; o.defaultGrpcServiceClass = defaultGrpcServiceClass; o.defaultMethod = defaultMethod; o.defaultRequestClass = defaultRequestClass; o.defaultResponseClass = defaultResponseClass;
         o.kieVersion = kieVersion; o.defaultGroup = defaultGroup; o.errorGroup = errorGroup; o.javaRelease = javaRelease;
         return o;
     }
