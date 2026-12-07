@@ -286,6 +286,22 @@ class ConverterTest {
                             + "      groupId: com.garantibbva.processarchitecture\n      artifactId: ih-dab-tanzim-fc-kjar\n"
                             + "      version: 1.0.0-SNAPSHOT\n"), y);
         }
+        // ark-bpm surec uygulamasi: @SpringBootApplication degil @ProcessApplication + BaseProcessApplication
+        // (yoksa "Found WebSecurityConfigurerAdapter as well as SecurityFilterChain")
+        String app = r.files.get("ih-dab-tanzim-fc-service/src/main/java/com/garantibbva/processarchitecture/ihdabtanzimfc/service/IhDabTanzimFcApplication.java");
+        assertNotNull(app);
+        assertFalse(app.contains("SpringBootApplication;") || app.contains("\n@SpringBootApplication"), app);
+        for (String s : new String[] {"import com.garantibbva.processarchitecture.springboot.ProcessApplication;",
+                "import com.garantibbva.processarchitecture.springboot.BaseProcessApplication;",
+                "\n@ProcessApplication\n@ComponentScan(basePackages = {\n        \"com.garantibbva.processarchitecture\",\n"
+                        + "        \"com.garantibbva.processarchitecture.springboot\"\n})\n",
+                "public class IhDabTanzimFcApplication implements BaseProcessApplication {",
+                "BaseProcessApplication.run(IhDabTanzimFcApplication.class, args);"}) {
+            assertTrue(app.contains(s), s + "\n" + app);
+        }
+        assertFalse(app.contains("@@"), app);
+        assertEquals("        \"a.b\",\n        \"com.x.y\"", Converter.scanPackages(" a.b ,, ", "com.x.y"));
+        assertEquals("        \"com.x\"", Converter.scanPackages("com.x", "com.x.y"));
         assertEquals("-Dspring.profiles.active=local\n", r.files.get("vm.options"));
         String run = r.files.get(".run/IhDabTanzimFcApplication.run.xml");
         xml(run);
@@ -428,6 +444,9 @@ class ConverterTest {
         o.grpcSecure = false;
         o.localYamlFile = "/x.yaml";
         o.containerId = "c1";
+        o.processApplicationClass = "a.P";
+        o.baseProcessApplicationClass = "a.B";
+        o.scanPackages = "a, b";
         try (var out = Files.newOutputStream(f)) {
             o.save(out);
         }
@@ -437,5 +456,8 @@ class ConverterTest {
         assertFalse(l2.grpcSecure);
         assertEquals("/x.yaml", l2.localYamlFile);
         assertEquals("c1", l2.containerId);
+        assertEquals("a.P", l2.processApplicationClass);
+        assertEquals("a.B", l2.baseProcessApplicationClass);
+        assertEquals("a, b", l2.scanPackages);
     }
 }

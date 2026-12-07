@@ -136,6 +136,11 @@ public final class Converter {
         res.files.put(kjar + "src/main/java/" + pkgPath + "/surec/Surec.java", Templates.render("Surec.java.tpl", v));
         if (ark) {
             // Servis cagrisi, surec motoru ve REST uclari ark-bpm-springboot'tan gelir: KIE kodu uretilmez.
+            v.put("processApplicationClass", opt.processApplicationClass.trim());
+            v.put("baseProcessApplicationClass", opt.baseProcessApplicationClass.trim());
+            v.put("processApplicationSimple", simpleName(opt.processApplicationClass));
+            v.put("baseProcessApplicationSimple", simpleName(opt.baseProcessApplicationClass));
+            v.put("scanPackages", scanPackages(opt.scanPackages, v.get("pkg")));
             res.files.put(svc + "src/main/java/" + pkgPath + "/service/" + className + "Application.java",
                     Templates.render("Application-ark.java.tpl", v));
             // application.properties / application.yaml uretilmez: ark-bpm jar'indaki ayni adli dosyalari golgeler.
@@ -280,6 +285,29 @@ public final class Converter {
      * ({@code ${kieserver.dmn.enabled} || ${kieserver.drools.enabled}} vb.) bu anahtarlar olmadan SpEL hatasi verir;
      * kjar, classpath'ten container olarak yuklenir (surec baslatilabilsin diye).
      */
+    static String simpleName(String fqcn) {
+        String t = fqcn.trim();
+        return t.substring(t.lastIndexOf('.') + 1);
+    }
+
+    /** ark-bpm paketleri + projenin kok paketi (zaten kapsanmiyorsa). */
+    static String scanPackages(String list, String pkg) {
+        java.util.LinkedHashSet<String> s = new java.util.LinkedHashSet<>();
+        for (String x : list.split(",")) {
+            if (!x.isBlank()) {
+                s.add(x.trim());
+            }
+        }
+        if (s.stream().noneMatch(x -> pkg.equals(x) || pkg.startsWith(x + "."))) {
+            s.add(pkg);
+        }
+        StringBuilder b = new StringBuilder();
+        for (String x : s) {
+            b.append(b.length() == 0 ? "" : ",\n").append("        \"").append(x).append('"');
+        }
+        return b.toString();
+    }
+
     static String kieServer(ConverterOptions o, String artifactId, String appName) {
         String cid = o.containerId.isBlank() ? artifactId : o.containerId.trim();
         return "# KIE Server: surec motoru ve kjar container'i (container id: " + cid + ")\n"

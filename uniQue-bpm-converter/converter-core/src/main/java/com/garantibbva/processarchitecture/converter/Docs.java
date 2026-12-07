@@ -96,7 +96,7 @@ final class Docs {
             md.append("│           └── surec/Surec.java             kosul / esleme yardimcilari (KIE import'u yok)\n");
             md.append("└── ").append(a).append("-service/                 calisma zamani (ark-bpm-starter)\n");
             md.append("    └── src/main/\n");
-            md.append("        ├── java/").append(pp).append("/service/").append(c.className).append("Application.java\n");
+            md.append("        ├── java/").append(pp).append("/service/").append(c.className).append("Application.java  @ProcessApplication + BaseProcessApplication\n");
             md.append("        └── resources/application-default.yaml, application-local.yaml (H2, Kafka kapali)\n");
             md.append("vm.options                                    -Dspring.profiles.active=local\n");
             md.append(".run/").append(c.className).append("Application.run.xml   IntelliJ calistirma / debug ayari (local profil)\n");
@@ -294,6 +294,10 @@ final class Docs {
             md.append("- **IntelliJ**: `.run/").append(c.className).append("Application.run.xml` hazir calistirma ayaridir ")
                     .append("(*").append(c.className).append("Application (local)*, Run / Debug). Profil `local`, VM secenegi `vm.options` ile aynidir.\n");
             md.append("- `local` profili olmadan uygulama sunucu ayarlariyla (Oracle) acilmaya calisir.\n");
+            md.append("- Ana sinif ark-bpm surec uygulamasidir: `@").append(Converter.simpleName(c.o.processApplicationClass))
+                    .append("` + `").append(Converter.simpleName(c.o.baseProcessApplicationClass)).append("` ve ark paketlerini tarayan `@ComponentScan`. ")
+                    .append("`@SpringBootApplication` ile ark-bpm guvenligi devreye girmez ve acilista ")
+                    .append("`Found WebSecurityConfigurerAdapter as well as SecurityFilterChain` hatasi alinir.\n");
             String cid = c.o.containerId == null || c.o.containerId.isBlank() ? a : c.o.containerId.trim();
             md.append("- KIE Server ayarlari (`kieserver:` blogu, her iki YAML'da): tum `kieserver.*.enabled` anahtarlari tanimlidir ")
                     .append("(eksikse acilista `EL1041E ... ${kieserver.dmn.enabled} || ${kieserver.drools.enabled}` hatasi alinir) ")
