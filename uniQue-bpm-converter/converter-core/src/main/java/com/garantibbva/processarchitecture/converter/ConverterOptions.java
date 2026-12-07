@@ -47,6 +47,11 @@ public final class ConverterOptions {
      * Bos: eklenmez (kjar-parent saglamali).
      */
     public String kjarJacksonVersion = "2.15.0";
+    /**
+     * true: service pom'unda parent'tan gelen git-commit-id-maven-plugin, git deposu / commit yoksa build'i
+     * kirmaz (failOnNoGitDirectory / failOnUnableToRetrieveCommitId = false).
+     */
+    public boolean gitCommitIdLenient = true;
 
     // ---- servis cagrisi: ark-bpm work item handler'lari (com.garanti.ark.process.kie.workitemhandler)
     /** GRPC, GRPC_ASYNC ya da REST: hazir ayar (arayuzde secilir; ad ve mvel ifadesini doldurur). */
@@ -131,6 +136,7 @@ public final class ConverterOptions {
         p.setProperty("serviceDependencies", serviceDependencies);
         p.setProperty("kjarDependencies", kjarDependencies);
         p.setProperty("kjarJacksonVersion", kjarJacksonVersion);
+        p.setProperty("gitCommitIdLenient", String.valueOf(gitCommitIdLenient));
         p.setProperty("serviceHandler", serviceHandler);
         p.setProperty("serviceTaskName", serviceTaskName);
         p.setProperty("serviceHandlerExpr", serviceHandlerExpr);
@@ -176,6 +182,7 @@ public final class ConverterOptions {
         o.serviceDependencies = p.getProperty("serviceDependencies", o.serviceDependencies);
         o.kjarDependencies = p.getProperty("kjarDependencies", o.kjarDependencies);
         o.kjarJacksonVersion = p.getProperty("kjarJacksonVersion", o.kjarJacksonVersion);
+        o.gitCommitIdLenient = Boolean.parseBoolean(p.getProperty("gitCommitIdLenient", String.valueOf(o.gitCommitIdLenient)));
         o.serviceHandler = p.getProperty("serviceHandler", o.serviceHandler);
         o.serviceTaskName = p.getProperty("serviceTaskName", o.serviceTaskName);
         o.serviceHandlerExpr = p.getProperty("serviceHandlerExpr", o.serviceHandlerExpr);
@@ -201,7 +208,7 @@ public final class ConverterOptions {
         o.useArkBpm = useArkBpm;
         o.kjarParentGroupId = kjarParentGroupId; o.kjarParentArtifactId = kjarParentArtifactId; o.kjarParentVersion = kjarParentVersion;
         o.serviceParentGroupId = serviceParentGroupId; o.serviceParentArtifactId = serviceParentArtifactId; o.serviceParentVersion = serviceParentVersion;
-        o.serviceDependencies = serviceDependencies; o.kjarDependencies = kjarDependencies; o.kjarJacksonVersion = kjarJacksonVersion;
+        o.serviceDependencies = serviceDependencies; o.kjarDependencies = kjarDependencies; o.kjarJacksonVersion = kjarJacksonVersion; o.gitCommitIdLenient = gitCommitIdLenient;
         o.serviceHandler = serviceHandler; o.serviceTaskName = serviceTaskName; o.serviceHandlerExpr = serviceHandlerExpr; o.serviceParamNames = serviceParamNames; o.serviceExtraParams = serviceExtraParams; o.successStatuses = successStatuses; o.programMappingFile = programMappingFile; o.defaultEndpoint = defaultEndpoint; o.defaultGrpcServiceClass = defaultGrpcServiceClass; o.defaultMethod = defaultMethod; o.defaultRequestClass = defaultRequestClass; o.defaultResponseClass = defaultResponseClass;
         o.kieVersion = kieVersion; o.defaultGroup = defaultGroup; o.errorGroup = errorGroup; o.javaRelease = javaRelease;
         return o;

@@ -151,6 +151,20 @@ final class PomWriter {
                     + "        <artifactId>spring-boot-maven-plugin</artifactId>\n        <version>${spring-boot.version}</version>\n"
                     + "      </plugin>\n    </plugins>\n  </build>\n");
         }
+        if (o.useArkBpm && o.gitCommitIdLenient) {
+            x.append("\n  <build>\n    <plugins>\n")
+                    .append("      <!-- ").append(o.serviceParentArtifactId).append("'tan gelen git-commit-id-maven-plugin, proje git deposu degilse\n")
+                    .append("           ya da depoda commit yoksa build'i kirar. Uretilen proje git'e alinmadan da derlensin diye\n")
+                    .append("           bu durumda yalnizca uyari verir (surum parent'tan gelir). -->\n")
+                    .append("      <plugin>\n")
+                    .append("        <groupId>io.github.git-commit-id</groupId>\n")
+                    .append("        <artifactId>git-commit-id-maven-plugin</artifactId>\n")
+                    .append("        <configuration>\n")
+                    .append("          <failOnNoGitDirectory>false</failOnNoGitDirectory>\n")
+                    .append("          <failOnUnableToRetrieveCommitId>false</failOnUnableToRetrieveCommitId>\n")
+                    .append("        </configuration>\n")
+                    .append("      </plugin>\n    </plugins>\n  </build>\n");
+        }
         x.append("</project>\n");
         return x.toString();
     }

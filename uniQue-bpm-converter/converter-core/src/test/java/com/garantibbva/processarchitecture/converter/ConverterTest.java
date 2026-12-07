@@ -175,6 +175,14 @@ class ConverterTest {
         assertFalse(kjar.contains("<groupId>org.kie</groupId>"), kjar);
         assertFalse(svc.contains("<groupId>org.kie</groupId>"), svc);
         assertFalse(svc.contains("spring-boot-starter"));
+        // parent'tan gelen git-commit-id plugin'i git deposu / commit yokken build'i kirmasin
+        assertTrue(svc.contains("<artifactId>git-commit-id-maven-plugin</artifactId>")
+                && svc.contains("<failOnNoGitDirectory>false</failOnNoGitDirectory>")
+                && svc.contains("<failOnUnableToRetrieveCommitId>false</failOnUnableToRetrieveCommitId>"), svc);
+        assertFalse(svc.contains("git-commit-id-maven-plugin</artifactId>\n        <version>"), svc);
+        o.gitCommitIdLenient = false;
+        assertFalse(convert("EBR_BASIC_TEST.avrasya.xml", o).files.get("ebr-basic-test-service/pom.xml").contains("git-commit-id"));
+        o.gitCommitIdLenient = true;
         // AvrasyaContainer @JsonCreator/@JsonValue kullanir: kjar-parent saglamasa da derlensin diye yalnizca
         // jackson-annotations (provided) eklenir; jackson-databind gerekmez (Surec onu yansima ile kullanir)
         assertTrue(kjar.contains("<artifactId>jackson-annotations</artifactId><version>2.15.0</version><scope>provided</scope>"), kjar);
