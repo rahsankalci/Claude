@@ -33,8 +33,7 @@ final class PomWriter {
     static String kjar(ConverterOptions o, String artifactId, String processName) {
         StringBuilder x = new StringBuilder(HEAD);
         if (o.useArkBpm) {
-            x.append("\n  <!-- kjar, KIE'ye dogrudan degil ark-bpm kjar-parent'ina baglidir.\n"
-                    + "       Parent koordinatlarini ark-bpm reposundaki kjar-parent/pom.xml'e gore dogrulayin. -->\n");
+            x.append("\n  <!-- kjar, KIE'ye dogrudan degil ark-bpm kjar-parent'ina baglidir. -->\n");
             x.append("  <parent>\n")
                     .append("    <groupId>").append(o.kjarParentGroupId).append("</groupId>\n")
                     .append("    <artifactId>").append(o.kjarParentArtifactId).append("</artifactId>\n")
@@ -54,40 +53,42 @@ final class PomWriter {
             x.append("    <kie.version>").append(o.kieVersion).append("</kie.version>\n")
                     .append("    <mvel.version>2.5.2.Final</mvel.version>\n");
         }
-        x.append("  </properties>\n\n  <dependencies>\n");
+        x.append("  </properties>\n\n");
+        if (o.useArkBpm) {
+            // Kutuphaneler (kie-api, jackson, slf4j) ve kie-maven-plugin (kjar paketleme) kjar-parent'tan gelir.
+            x.append("  <!-- KIE / jBPM / Jackson kutuphaneleri ve kie-maven-plugin (packaging kjar) ").append(o.kjarParentArtifactId)
+                    .append("'tan gelir;\n       burada dogrudan KIE bagimliligi yoktur. -->\n");
+            StringBuilder deps = new StringBuilder();
+            for (String d : o.kjarDependencies.split(",")) {
+                dep(deps, o, d.trim(), null);
+            }
+            if (deps.length() > 0) {
+                x.append("  <dependencies>\n").append(deps).append("  </dependencies>\n");
+            }
+            x.append("</project>\n");
+            return x.toString();
+        }
+        x.append("  <dependencies>\n");
         for (String d : o.kjarDependencies.split(",")) {
             dep(x, o, d.trim(), null);
         }
-        if (o.useArkBpm) {
-            x.append("    <!-- Versiyonlari ark-bpm parent/BOM yonetir; yonetmiyorsa kjar-common'a tasiyin -->\n");
-            x.append("    <dependency><groupId>org.kie</groupId><artifactId>kie-api</artifactId><scope>provided</scope></dependency>\n");
-            x.append("    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-annotations</artifactId><scope>provided</scope></dependency>\n");
-            x.append("    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><scope>provided</scope></dependency>\n");
-            x.append("    <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><scope>provided</scope></dependency>\n");
-        } else {
-            x.append("    <dependency><groupId>org.kie</groupId><artifactId>kie-api</artifactId><version>${kie.version}</version><scope>provided</scope></dependency>\n");
-            x.append("    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-annotations</artifactId><version>2.15.0</version><scope>provided</scope></dependency>\n");
-            x.append("    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>2.15.0</version><scope>provided</scope></dependency>\n");
-            x.append("    <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><version>1.7.36</version><scope>provided</scope></dependency>\n");
-        }
+        x.append("    <dependency><groupId>org.kie</groupId><artifactId>kie-api</artifactId><version>${kie.version}</version><scope>provided</scope></dependency>\n");
+        x.append("    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-annotations</artifactId><version>2.15.0</version><scope>provided</scope></dependency>\n");
+        x.append("    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>2.15.0</version><scope>provided</scope></dependency>\n");
+        x.append("    <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><version>1.7.36</version><scope>provided</scope></dependency>\n");
         x.append("  </dependencies>\n\n  <build>\n    <plugins>\n      <plugin>\n")
-                .append("        <groupId>org.kie</groupId>\n        <artifactId>kie-maven-plugin</artifactId>\n");
-        if (!o.useArkBpm) {
-            x.append("        <version>${kie.version}</version>\n");
-        }
-        x.append("        <extensions>true</extensions>\n");
-        if (!o.useArkBpm) {
-            x.append("        <dependencies>\n          <dependency><groupId>org.mvel</groupId><artifactId>mvel2</artifactId><version>${mvel.version}</version></dependency>\n        </dependencies>\n");
-        }
-        x.append("      </plugin>\n    </plugins>\n  </build>\n</project>\n");
+                .append("        <groupId>org.kie</groupId>\n        <artifactId>kie-maven-plugin</artifactId>\n")
+                .append("        <version>${kie.version}</version>\n        <extensions>true</extensions>\n")
+                .append("        <dependencies>\n          <dependency><groupId>org.mvel</groupId><artifactId>mvel2</artifactId><version>${mvel.version}</version></dependency>\n        </dependencies>\n")
+                .append("      </plugin>\n    </plugins>\n  </build>\n</project>\n");
         return x.toString();
     }
 
     static String service(ConverterOptions o, String artifactId, String processName) {
         StringBuilder x = new StringBuilder(HEAD);
         if (o.useArkBpm) {
-            x.append("\n  <!-- service, KIE/Spring Boot'a dogrudan degil ark-bpm-starter-parent'a ve ark-bpm-springboot-* kutuphanelerine baglidir.\n"
-                    + "       Koordinatlari ark-bpm reposundaki pom.xml dosyalarina gore dogrulayin. -->\n");
+            x.append("\n  <!-- service, KIE / Spring Boot'a dogrudan degil ark-bpm-starter-parent'a baglidir:\n"
+                    + "       KIE Server, jBPM servisleri, Spring Boot ve Jackson kutuphaneleri parent'tan gelir. -->\n");
             x.append("  <parent>\n")
                     .append("    <groupId>").append(o.serviceParentGroupId).append("</groupId>\n")
                     .append("    <artifactId>").append(o.serviceParentArtifactId).append("</artifactId>\n")

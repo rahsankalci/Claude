@@ -95,6 +95,12 @@ public final class ConvertAvrasyaAction extends AnAction {
                 com.intellij.notification.Notification n = NotificationGroupManager.getInstance()
                         .getNotificationGroup("Avrasya BPM Converter")
                         .createNotification("Donusum tamamlandi", msg, result.warnings.isEmpty() ? NotificationType.INFORMATION : NotificationType.WARNING);
+                n.addAction(NotificationAction.createSimple("Dokumantasyonu ac", () -> {
+                    VirtualFile doc = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(written.resolve(Converter.DOCUMENTATION));
+                    if (doc != null && project != null) {
+                        FileEditorManager.getInstance(project).openFile(doc, true);
+                    }
+                }));
                 n.addAction(NotificationAction.createSimple("Raporu ac", () -> {
                     VirtualFile report = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(written.resolve("CONVERSION_REPORT.md"));
                     if (report != null && project != null) {

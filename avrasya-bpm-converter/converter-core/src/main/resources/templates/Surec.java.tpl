@@ -1,7 +1,6 @@
 package @@pkg@@.surec;
 
 import @@pkg@@.model.AvrasyaContainer;
-import org.kie.api.runtime.process.ProcessContext;
 
 /**
  * @@processName@@ BPMN script / kosul yardimcilari (Avrasya kosul ve esleme dilinin karsiligi).
@@ -16,9 +15,8 @@ public final class Surec {
     private Surec() {
     }
 
-    /** Surec degiskeni {@code container}; yoksa bos olusturulur. */
-    public static AvrasyaContainer container(ProcessContext kcontext) {
-        Object o = kcontext.getVariable("container");
+    /** Surec degiskeni {@code container} (BPMN: {@code kcontext.getVariable("container")}); yoksa bos olusturulur. */
+    public static AvrasyaContainer container(Object o) {
         return o instanceof AvrasyaContainer ? (AvrasyaContainer) o : new AvrasyaContainer();
     }
 

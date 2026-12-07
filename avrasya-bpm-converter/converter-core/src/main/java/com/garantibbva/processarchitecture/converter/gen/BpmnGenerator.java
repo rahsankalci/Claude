@@ -46,6 +46,7 @@ public final class BpmnGenerator {
     private final Set<String> processIds = new HashSet<>();
     private final Set<String> programIds = new java.util.TreeSet<>();
     private final Map<String, String> programNames = new LinkedHashMap<>();
+    private final Map<Scope, String> scopeIds = new java.util.IdentityHashMap<>();
     private int humanTasks;
     private int serviceTasks;
 
@@ -72,6 +73,11 @@ public final class BpmnGenerator {
 
     public Map<String, String> programNames() {
         return programNames;
+    }
+
+    /** Avrasya kapsami (surec / blok) -> uretilen BPMN surec kimligi. */
+    public Map<Scope, String> scopeIds() {
+        return scopeIds;
     }
 
     public int humanTasks() {
@@ -161,6 +167,7 @@ public final class BpmnGenerator {
     // =================================================================== surec
 
     private String scope(Scope s, String processId, String displayName, String documentation, String origin) {
+        scopeIds.put(s, processId);
         bpmn.put(processId, ""); // sirayi korur: ana surec once, bloklar sonra
         Graph g = new Graph();
         Map<String, Seg> segs = new LinkedHashMap<>();
@@ -333,7 +340,7 @@ public final class BpmnGenerator {
                         + " -> TRUE sayildi, elle duzeltin.");
             }
             Edge e = g.edge(split, entryOf.get(c.dst), nz(c.description), r.alwaysTrue ? null
-                    : "AvrasyaContainer c = Surec.container(kcontext);\nreturn " + r.java + ";");
+                    : "AvrasyaContainer c = Surec.container(kcontext.getVariable(\"container\"));\nreturn " + r.java + ";");
             es.add(e);
             if (r.alwaysTrue && def == null) {
                 def = e;
@@ -403,7 +410,7 @@ public final class BpmnGenerator {
                     + " -> TRUE sayildi, elle duzeltin.");
         }
         g.edge(t, chk, null, null);
-        g.edge(chk, out, "Basarili", "AvrasyaContainer c = Surec.container(kcontext);\n"
+        g.edge(chk, out, "Basarili", "AvrasyaContainer c = Surec.container(kcontext.getVariable(\"container\"));\n"
                 + "return Surec.servisTamam((String) kcontext.getVariable(\"serviceError\"), " + end.java + ");");
         Edge bad = g.edge(chk, err, "Hata", null);
         chk.defaultEdge = bad;
@@ -482,7 +489,7 @@ public final class BpmnGenerator {
         seg.entry = t;
         seg.exit = chk;
         seg.exitName = "Tamam";
-        seg.exitCond = "AvrasyaContainer c = Surec.container(kcontext);\nreturn " + end.java + ";";
+        seg.exitCond = "AvrasyaContainer c = Surec.container(kcontext.getVariable(\"container\"));\nreturn " + end.java + ";";
     }
 
     private void errorTask(Node err, Act a, String pid) {
@@ -606,7 +613,7 @@ public final class BpmnGenerator {
         if (sb.length() == 0) {
             return null;
         }
-        return "AvrasyaContainer c = Surec.container(kcontext);\n" + sb + "kcontext.setVariable(\"" + CONTAINER_VAR + "\", c);";
+        return "AvrasyaContainer c = Surec.container(kcontext.getVariable(\"container\"));\n" + sb + "kcontext.setVariable(\"" + CONTAINER_VAR + "\", c);";
     }
 
     /** "a/b+c/d" -> Surec.v(c,"a/b") + Surec.v(c,"c/d"); yol olmayan parca sabit metindir. */

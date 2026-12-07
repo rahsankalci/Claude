@@ -97,6 +97,7 @@ public final class ConverterApp extends JFrame {
         actions.add(convertBtn);
         actions.add(button("Ayarlari kaydet", e -> save()));
         actions.add(button("Cikti klasorunu ac", e -> openOut()));
+        actions.add(button("Dokumantasyonu ac", e -> openDocs()));
 
         log.setEditable(false);
         log.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
@@ -268,6 +269,21 @@ public final class ConverterApp extends JFrame {
         }
     }
 
+    private void openDocs() {
+        try {
+            if (last != null) {
+                File f = new File(new File(outField.getText(), last.artifactId), Converter.DOCUMENTATION);
+                if (f.isFile()) {
+                    java.awt.Desktop.getDesktop().open(f);
+                    return;
+                }
+            }
+            log.append("Once Convert calistirin.\n");
+        } catch (Exception e) {
+            log.append("Dokumantasyon acilamadi: " + e.getMessage() + "\n");
+        }
+    }
+
     private void convert() {
         if (xmlField.getText().isBlank() || outField.getText().isBlank()) {
             JOptionPane.showMessageDialog(this, "Workflow XML ve cikti klasoru secin.");
@@ -296,6 +312,7 @@ public final class ConverterApp extends JFrame {
                     StringBuilder sb = new StringBuilder();
                     last.info.forEach(i -> sb.append(i).append('\n'));
                     sb.append("\nProje yazildi: ").append(written).append("\n");
+                    sb.append("Dokumantasyon: ").append(written.resolve(Converter.DOCUMENTATION)).append("\n");
                     sb.append("Rapor: ").append(written.resolve("CONVERSION_REPORT.md")).append("\n\n");
                     sb.append("Uyarilar (").append(last.warnings.size()).append("):\n");
                     last.warnings.forEach(w -> sb.append("  ! ").append(w).append('\n'));

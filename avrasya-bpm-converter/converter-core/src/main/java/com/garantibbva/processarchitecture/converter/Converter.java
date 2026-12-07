@@ -29,6 +29,9 @@ import java.util.regex.Pattern;
  */
 public final class Converter {
 
+    /** Uretilen projenin dokumantasyonu (proje kokunde). */
+    public static final String DOCUMENTATION = "README.md";
+
     private final ConverterOptions opt;
 
     public Converter(ConverterOptions options) {
@@ -112,6 +115,18 @@ public final class Converter {
         res.info.add(p.name + ": " + processes.size() + " BPMN, " + gen.serviceTasks() + " otomatik (servis) aktivite, "
                 + gen.humanTasks() + " insan gorevi, " + gen.programIds().size() + " ProgramID");
         res.files.put("CONVERSION_REPORT.md", Report.build(p, opt, res, gen, processes, root, keyPaths));
+        Docs.Ctx dc = new Docs.Ctx();
+        dc.p = p;
+        dc.o = opt;
+        dc.res = res;
+        dc.gen = gen;
+        dc.processes = processes;
+        dc.pkg = pkg;
+        dc.root = root;
+        dc.slug = slug;
+        dc.className = className;
+        dc.keyPaths = keyPaths;
+        res.files.put(DOCUMENTATION, Docs.build(dc));
         return res;
     }
 

@@ -158,19 +158,50 @@ class ConverterTest {
     @Test
     void arkModeLinksPomsToArkBpmParentsNotKie() throws Exception {
         ConverterOptions o = new ConverterOptions();
-        o.kjarParentArtifactId = "kjar-parent";
-        o.serviceParentArtifactId = "ark-bpm-starter-parent";
-        o.serviceDependencies = "ark-bpm-springboot-app, ark-bpm-springboot-common";
         ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", o);
         String kjar = r.files.get("ebr-basic-test-kjar/pom.xml");
         String svc = r.files.get("ebr-basic-test-service/pom.xml");
-        assertTrue(kjar.contains("<artifactId>kjar-parent</artifactId>"));
-        assertTrue(svc.contains("<artifactId>ark-bpm-starter-parent</artifactId>"));
-        assertTrue(svc.contains("ark-bpm-springboot-app") && svc.contains("ark-bpm-springboot-common"));
+        String parent = "<groupId>com.garantibbva.processarchitecture.springboot</groupId>";
+        assertTrue(kjar.contains(parent + "\n    <artifactId>kjar-parent</artifactId>\n    <version>2.12.0-alpha.12</version>"), kjar);
+        assertTrue(svc.contains(parent + "\n    <artifactId>ark-bpm-starter-parent</artifactId>\n    <version>2.12.0-alpha.12</version>"), svc);
+        assertTrue(kjar.contains("<maven.compiler.release>21</maven.compiler.release>"));
+        // KIE / jBPM / Jackson dogrudan bagimlilik olarak yok: hepsi parent'tan
+        assertFalse(kjar.contains("<groupId>org.kie</groupId>"), kjar);
+        assertFalse(svc.contains("<groupId>org.kie</groupId>"), svc);
+        assertFalse(kjar.contains("jackson") || svc.contains("spring-boot-starter"));
+        // ek ark-bpm bagimliligi verilirse eklenir
+        o.serviceDependencies = "ark-bpm-springboot-app, x.y:ark-bpm-springboot-common";
+        String svc2 = convert("EBR_BASIC_TEST.avrasya.xml", o).files.get("ebr-basic-test-service/pom.xml");
+        assertTrue(svc2.contains("<artifactId>ark-bpm-springboot-app</artifactId>") && svc2.contains("<groupId>x.y</groupId>"));
         assertFalse(kjar.contains("<kie.version>") || svc.contains("<kie.version>"), "KIE surumu dogrudan verilmemeli");
         assertFalse(svc.contains("kie-server-spring-boot-starter"), "KIE'ye dogrudan bagimlilik olmamali");
         xml(kjar);
         xml(svc);
+    }
+
+    @Test
+    void surecHelperHasNoKieImport() throws Exception {
+        ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", new ConverterOptions());
+        String surec = r.files.get("ebr-basic-test-kjar/src/main/java/com/garantibbva/processarchitecture/ebrbasictest/surec/Surec.java");
+        assertFalse(surec.contains("import org.kie"));
+        String model = r.files.get("ebr-basic-test-kjar/src/main/java/com/garantibbva/processarchitecture/ebrbasictest/model/AvrasyaContainer.java");
+        assertFalse(model.contains("import org.kie"));
+    }
+
+    @Test
+    void projectDocumentationIsGenerated() throws Exception {
+        ConversionResult r = convert("IH_DAB_TANZIM_FC.avrasya.xml", new ConverterOptions());
+        String doc = r.files.get(Converter.DOCUMENTATION);
+        assertNotNull(doc);
+        for (String s : new String[] {"# IH_DAB_TANZIM_FC", "## Proje yapisi", "## Maven ve ark-bpm baglantisi",
+                "com.garantibbva.processarchitecture.springboot:kjar-parent:2.12.0-alpha.12",
+                "com.garantibbva.processarchitecture.springboot:ark-bpm-starter-parent:2.12.0-alpha.12",
+                "### ENCLAVE", "### Fircosoft", "IH_DAB_TANZIM_FC.FIRCOSOFT.bpmn", "| 116093 |", "WQ_587",
+                "/api/ih-dab-tanzim-fc/surecler", "\"sExport_sWID\":{\"job_req_unit_num\":\"D1\"", "Java | 21",
+                "dogrudan KIE / jBPM bagimliligi yoktur"}) {
+            assertTrue(doc.contains(s), "dokumanda yok: " + s);
+        }
+        assertTrue(r.files.get("CONVERSION_REPORT.md") != null);
     }
 
     @Test

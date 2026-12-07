@@ -42,5 +42,6 @@ public final class Cli {
         System.out.println("Uyari sayisi: " + r.warnings.size());
         r.warnings.forEach(w -> System.out.println("  ! " + w));
         System.out.println("Yazildi: " + out.toAbsolutePath());
+        System.out.println("Dokumantasyon: " + out.resolve(Converter.DOCUMENTATION).toAbsolutePath());
     }
 }

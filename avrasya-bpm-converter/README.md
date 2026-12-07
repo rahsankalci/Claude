@@ -19,7 +19,8 @@ java -jar converter-desktop/target/avrasya-bpm-converter.jar        # masaüstü
 java -jar converter-core/target/converter-core-1.0.0-SNAPSHOT.jar <workflow.xml> <cikti-klasoru> \
      [--group g] [--artifact a] [--package p] [--version v] [--config ayarlar.properties] [--no-ark]
 ```
-Masaüstü ayarları `~/.avrasya-bpm-converter.properties` dosyasına kaydedilir.
+Masaüstü ayarları `~/.avrasya-bpm-converter.properties` dosyasına kaydedilir. Her dönüşümde projenin dokümantasyonu
+(`README.md`) da üretilir; arayüzdeki **Dokümantasyonu aç** düğmesi onu açar.
 
 IntelliJ eklentisi (ağı açık bir makinede): `cd converter-intellij && ./gradlew buildPlugin`
 → `build/distributions/*.zip` → *Settings ▸ Plugins ▸ ⚙ ▸ Install Plugin from Disk*. Eklenti `converter-core` kaynaklarını doğrudan derler.
@@ -29,6 +30,8 @@ IntelliJ eklentisi (ağı açık bir makinede): `cd converter-intellij && ./grad
 ```
 <artifactId>/
   pom.xml                          (aggregator)
+  README.md                        projenin dokümantasyonu: yapı, ark-bpm bağlantısı, süreç akışları, ProgramID'ler,
+                                   REST uçları, kuyruk grupları, ayarlar, derleme/çalıştırma
   CONVERSION_REPORT.md             (aktivite eşlemesi, uyarılar, sonraki adımlar)
   <artifactId>-kjar/               parent: ark-bpm kjar-parent   (packaging kjar)
     src/main/resources/<paket>/    <SÜREÇ>.bpmn  (+ her Avrasya bloğu için <SÜREÇ>.<BLOK>.bpmn), AvrasyaService.wid
@@ -39,11 +42,19 @@ IntelliJ eklentisi (ağı açık bir makinede): `cd converter-intellij && ./grad
     src/main/resources/            application.properties (ProgramID başına url/mode satırları)
 ```
 
-### ark-bpm bağlantısı
-Üretilen `kjar` ve `service` pom'ları `org.kie` / Spring Boot'a **doğrudan değil**, ark-bpm'e bağlanır
-(*ark-bpm ayarları*: kjar parent, service parent, service bağımlılıkları). Varsayılanlar ark-bpm reposundaki klasör adlarından
-(`kjar-parent`, `ark-bpm-starter-parent`, `ark-bpm-springboot-app`) türetilmiş **tahmindir**; groupId/version gerçek pom'lara göre
-girilmelidir. `--no-ark` / "ark-bpm'e bağla" kutusunu kapatmak doğrudan KIE 7.74 pom'ları üretir (yalnızca deneme/doğrulama için).
+### ark-bpm bağlantısı ve Java 21
+Üretilen pom'larda **doğrudan KIE / jBPM / Spring Boot / Jackson bağımlılığı yoktur**; kütüphaneler ve `kie-maven-plugin` parent'lardan gelir:
+
+| Modül | Parent (varsayılan) |
+|---|---|
+| kjar | `com.garantibbva.processarchitecture.springboot:kjar-parent:2.12.0-alpha.12` |
+| service | `com.garantibbva.processarchitecture.springboot:ark-bpm-starter-parent:2.12.0-alpha.12` |
+
+Sürüm yükseltmek için arayüzün *ark-bpm bağlantısı* sekmesinde parent sürümünü değiştirmek yeterli. Ek ark-bpm kütüphanesi gerekirse
+"bağımlılıklar" alanlarına `artifactId` ya da `groupId:artifactId` olarak yazılır. Üretilen kod `maven.compiler.release=21` ile derlenir.
+Koddaki `org.kie` / `org.jbpm` import'ları (work item handler arayüzü, süreç/görev servisleri) bu parent'ların getirdiği API'lerdir;
+`Surec` yardımcısı ve veri modeli KIE import'u içermez.
+`--no-ark` / "ark-bpm'e bağla" kutusunu kapatmak doğrudan KIE 7.74 pom'ları üretir (yalnızca deneme/doğrulama için).
 
 ## Dönüşüm kuralları
 
@@ -64,7 +75,7 @@ Konteyner yol tabanlı `AvrasyaContainer`'dır; JSON gösterimi konteynerin kend
 - Üretilen kjar'lar gerçek `kie-maven-plugin` ile derlendi (BPMN şeması + script derlemesi). *Doğrudan-KIE modunda.*
 - Üretilen `EBR_BASIC_TEST` jbpm-test ile çalıştırıldı: servis → asenkron mainframe dönüşü → bitiş; hata kuyruğu `WQ_585` → Tekrar Dene.
 - Üretilen service modülü (Spring Boot + KIE Server API'leri) derlendi.
-- **Doğrulanmadı:** ark-bpm pom'larına bağlanma (repo erişilemedi), IntelliJ eklentisi, service'in uçtan uca (HTTP) çalıştırılması, `IH_DAB_TANZIM_FC` akışının çalıştırılması.
+- **Doğrulanmadı:** ark-bpm parent'larıyla derleme (parent'lar bu ortamdan erişilemiyor), IntelliJ eklentisi, service'in uçtan uca (HTTP) çalıştırılması, `IH_DAB_TANZIM_FC` akışının çalıştırılması.
 
 ## Bilinen sınırlar
 - **Kesik XML** onarılır (dosya sonu kapatılır) ama eksik `<AllConnections>` olan kapsamların akışı veri eşlemelerinden ve aktivite sırasından **tahmin edilir**; rapordaki uyarıları kontrol edin. Tam XML ile akış birebir gelir.

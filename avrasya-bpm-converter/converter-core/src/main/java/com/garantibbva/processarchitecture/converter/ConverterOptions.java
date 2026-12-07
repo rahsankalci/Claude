@@ -28,15 +28,18 @@ public final class ConverterOptions {
     /** true: pom'lar ark-bpm parent'larina baglanir. false: dogrudan KIE (yalnizca deneme / dogrulama icin). */
     public boolean useArkBpm = true;
     /** kjar modulunun parent'i (ark-bpm deposundaki kjar-parent). */
-    public String kjarParentGroupId = "com.garantibbva.processarchitecture";
+    public String kjarParentGroupId = "com.garantibbva.processarchitecture.springboot";
     public String kjarParentArtifactId = "kjar-parent";
-    public String kjarParentVersion = "1.0.0-SNAPSHOT";
+    public String kjarParentVersion = "2.12.0-alpha.12";
     /** service modulunun parent'i (ark-bpm-starter-parent). */
-    public String serviceParentGroupId = "com.garantibbva.processarchitecture";
+    public String serviceParentGroupId = "com.garantibbva.processarchitecture.springboot";
     public String serviceParentArtifactId = "ark-bpm-starter-parent";
-    public String serviceParentVersion = "1.0.0-SNAPSHOT";
-    /** service modulune eklenecek ark-bpm kutuphaneleri: "artifactId" ya da "groupId:artifactId" (virgulle). */
-    public String serviceDependencies = "ark-bpm-springboot-app";
+    public String serviceParentVersion = "2.12.0-alpha.12";
+    /**
+     * service modulune ek ark-bpm kutuphaneleri: "artifactId" ya da "groupId:artifactId" (virgulle).
+     * Bos: tum kutuphaneler ark-bpm-starter-parent'tan gelir.
+     */
+    public String serviceDependencies = "";
     /** kjar'a eklenecek ark-bpm kutuphaneleri (orn. kjar-common). Bos olabilir. */
     public String kjarDependencies = "";
 
@@ -46,7 +49,7 @@ public final class ConverterOptions {
     // ---- calisma zamani
     public String defaultGroup = "WQ_GENEL";
     public String errorGroup = "WQ_HATA";
-    public String javaRelease = "17";
+    public String javaRelease = "21";
 
     /** Ayarlari ~/.avrasya-bpm-converter.properties gibi bir dosyaya yazar/okur (masaustu & IntelliJ). */
     public void save(OutputStream out) throws IOException {
