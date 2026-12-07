@@ -280,6 +280,10 @@ final class Docs {
         md.append("java -jar ").append(a).append("-service/target/").append(a).append("-service-").append(c.o.version).append(".jar\n```\n\n");
         if (ark) {
             md.append("- kjar, ark-bpm tabanli herhangi bir calisma zamanina deploy edilebilir; handler ark-bpm kutuphanesindedir.\n");
+            if (c.o.gitCommitIdLenient) {
+                md.append("- Parent'tan gelen `git-commit-id-maven-plugin` proje git deposu degilken / commit yokken yalnizca uyari verir; ")
+                        .append("build bilgisinde (`git.properties`) commit gorunmesi icin projeyi git'e alip ilk commit'i yapin.\n");
+            }
         } else {
             md.append("- kjar, BAMOE Business Central / KIE Server'a da ayrica deploy edilebilir; handler sinifi kjar'in icindedir ")
                     .append("(`kie-deployment-descriptor.xml`, `mvel`).\n");
