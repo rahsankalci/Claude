@@ -25,8 +25,16 @@ public final class Surec {
     }
 
     /** Surec degiskeni {@code container} (BPMN: {@code kcontext.getVariable("container")}); yoksa bos olusturulur. */
+    @SuppressWarnings("unchecked")
     public static AvrasyaContainer container(Object o) {
-        return o instanceof AvrasyaContainer ? (AvrasyaContainer) o : new AvrasyaContainer();
+        if (o instanceof AvrasyaContainer) {
+            return (AvrasyaContainer) o;
+        }
+        if (o instanceof Map) {
+            // REST'ten tip bilgisi olmadan gelen JSON (KIE Server onu Map olarak verir): veri kaybolmasin
+            return new AvrasyaContainer((Map<String, Object>) o);
+        }
+        return new AvrasyaContainer();
     }
 
     /** Yoldaki deger; yoksa bos metin (Avrasya'da bos alan "" ile karsilastirilir). */

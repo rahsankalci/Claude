@@ -58,9 +58,19 @@ ark-bpm-springboot-app, yerel veritabanını `local` profilinde H2 olarak kurar 
 - `local` profili `vm.options` ve IntelliJ'in otomatik tanıdığı `.run/<Süreç>Application.run.xml` ile açılır; IntelliJ'de
   *<Süreç>Application (local)* seçilip Run / Debug edilir. Profil olmadan uygulama sunucu ayarlarıyla (Oracle) açılmaya çalışır.
 
+- **KIE Server**: her iki YAML'da `kieserver:` bloğu üretilir. KIE Server Spring Boot otomatik yapılandırması
+  `kieserver.{drools,dmn,jbpm,jbpmui,casemgmt,optaplanner,prometheus,swagger}.enabled` anahtarlarının hepsini ister; eksikse açılışta
+  `ScenarioSimulationKieServerAutoConfiguration ... ${kieserver.dmn.enabled} || ${kieserver.drools.enabled} ... EL1041E` hatası alınır.
+  kjar, `classPathContainer: true` + `deployments` ile uygulamanın classpath'inden container olarak yüklenir
+  (container id varsayılan: artifactId, ayar: `containerId`).
+- Süreç REST ile başlatılır:
+  `curl -u <kullanıcı>:<şifre> -H 'Content-Type: application/json' -X POST http://localhost:8080/rest/server/containers/<container>/processes/<SÜREÇ>/instances -d '{"container":{}}'`.
+  `container` düz JSON ya da tipli (`{"<paket>.model.AvrasyaContainer": {...}}`) verilebilir; düz JSON Map olarak gelir ve `Surec`
+  onu `AvrasyaContainer`'a sarar, veri kaybolmaz.
+
 *Yerel çalıştırma* sekmesinden (ya da ayar dosyasından) değiştirilebilir: `applicationName`, `localUsers`, `localUserRights`,
-`grpcHost` / `grpcPort` / `grpcSecure`, ve `localYamlFile`. Son ayar, çalışan bir projenin `application-local.yaml` dosyasını
-olduğu gibi kopyalar; dosyada `spring:` yoksa `spring.application.name` başa eklenir.
+`grpcHost` / `grpcPort` / `grpcSecure`, `containerId` ve `localYamlFile`. Son ayar, çalışan bir projenin `application-local.yaml` dosyasını
+olduğu gibi kopyalar; dosyada `spring:` yoksa `spring.application.name` başa, `kieserver:` yoksa KIE Server bloğu sona eklenir.
 
 ### İş açıklaması (süreç ne yapıyor?)
 Her dönüşümde `IS_ACIKLAMASI.md` üretilir ve aynı metin README'nin *İş açıklaması* bölümüne, özeti de ana BPMN sürecinin

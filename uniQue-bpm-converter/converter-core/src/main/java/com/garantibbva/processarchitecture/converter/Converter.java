@@ -142,6 +142,7 @@ public final class Converter {
             v.put("appName", opt.applicationName.isBlank() ? artifactId : opt.applicationName.trim());
             v.put("grpcEndpoints", grpcEndpoints(gen, opt));
             v.put("userGroups", userGroups(p, opt));
+            v.put("kieServer", kieServer(opt, artifactId, v.get("appName")));
             res.files.put(svc + "src/main/resources/application-default.yaml", Templates.render("application-default.yaml.tpl", v));
             res.files.put(svc + "src/main/resources/application-local.yaml", localYaml(opt, v, res.warnings));
             res.files.put("vm.options", "-Dspring.profiles.active=local\n");
@@ -274,6 +275,36 @@ public final class Converter {
         return sb.toString().replaceAll("\n$", "");
     }
 
+    /**
+     * KIE Server (ark-bpm'in altindaki kie-server-spring-boot) ayarlari. Otomatik yapilandirma kosullari
+     * ({@code ${kieserver.dmn.enabled} || ${kieserver.drools.enabled}} vb.) bu anahtarlar olmadan SpEL hatasi verir;
+     * kjar, classpath'ten container olarak yuklenir (surec baslatilabilsin diye).
+     */
+    static String kieServer(ConverterOptions o, String artifactId, String appName) {
+        String cid = o.containerId.isBlank() ? artifactId : o.containerId.trim();
+        return "# KIE Server: surec motoru ve kjar container'i (container id: " + cid + ")\n"
+                + "kieserver:\n"
+                + "  serverId: " + appName + "\n"
+                + "  serverName: " + appName + "\n"
+                + "  location: http://localhost:${server.port:8080}/rest/server\n"
+                + "  drools:\n    enabled: true\n"
+                + "  dmn:\n    enabled: false\n"
+                + "  jbpm:\n    enabled: true\n"
+                + "  jbpmui:\n    enabled: false\n"
+                + "  casemgmt:\n    enabled: false\n"
+                + "  optaplanner:\n    enabled: false\n"
+                + "  prometheus:\n    enabled: false\n"
+                + "  swagger:\n    enabled: false\n"
+                + "  # kjar uygulamanin classpath'inde (service pom bagimliligi); Maven reposundan cekilmez\n"
+                + "  classPathContainer: true\n"
+                + "  deployments:\n"
+                + "    - containerId: " + cid + "\n"
+                + "      alias: " + cid + "\n"
+                + "      groupId: " + o.groupId + "\n"
+                + "      artifactId: " + artifactId + "-kjar\n"
+                + "      version: " + o.version + "\n";
+    }
+
     /** Yerel kullanicilara: surecin kuyruk gruplari + ark-bpm gorev yetkileri. */
     static String userGroups(AvrasyaProcess p, ConverterOptions o) {
         java.util.Set<String> groups = new java.util.LinkedHashSet<>();
@@ -329,6 +360,10 @@ public final class Converter {
         } else if (!java.util.regex.Pattern.compile("(?m)^  application:\\s*$\\n\\s+name:").matcher(text).find()) {
             warnings.add("Yerel YAML sablonunda 'spring.application.name' yok gibi: ark-bpm yerel H2 adresi icin gereklidir "
                     + "(spring: / application: / name: " + v.get("appName") + ").");
+        }
+        if (!java.util.regex.Pattern.compile("(?m)^kieserver:").matcher(text).find()) {
+            // KIE Server otomatik yapilandirmasi bu anahtarlar olmadan acilmaz; kjar container'i da burada
+            text = text + (text.endsWith("\n") ? "" : "\n") + "\n" + v.get("kieServer");
         }
         return text;
     }

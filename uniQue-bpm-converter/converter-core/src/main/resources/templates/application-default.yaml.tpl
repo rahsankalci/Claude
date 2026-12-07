@@ -21,6 +21,7 @@ spring:
     # ark-bpm ayarlari (H2 dosya adi, loglar vb.) bu ada baglidir
     name: @@appName@@
 
+@@kieServer@@
 ark:
   bpm:
     grpc:
