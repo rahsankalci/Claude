@@ -291,8 +291,8 @@ class ConverterTest {
         String app = r.files.get("ih-dab-tanzim-fc-service/src/main/java/com/garantibbva/processarchitecture/ihdabtanzimfc/service/IhDabTanzimFcApplication.java");
         assertNotNull(app);
         assertFalse(app.contains("SpringBootApplication;") || app.contains("\n@SpringBootApplication"), app);
-        for (String s : new String[] {"import com.garantibbva.processarchitecture.springboot.ProcessApplication;",
-                "import com.garantibbva.processarchitecture.springboot.BaseProcessApplication;",
+        for (String s : new String[] {"import com.garantibbva.processarchitecture.springboot.app.ProcessApplication;",
+                "import com.garantibbva.processarchitecture.springboot.app.BaseProcessApplication;",
                 "\n@ProcessApplication\n@ComponentScan(basePackages = {\n        \"com.garantibbva.processarchitecture\",\n"
                         + "        \"com.garantibbva.processarchitecture.springboot\"\n})\n",
                 "public class IhDabTanzimFcApplication implements BaseProcessApplication {",

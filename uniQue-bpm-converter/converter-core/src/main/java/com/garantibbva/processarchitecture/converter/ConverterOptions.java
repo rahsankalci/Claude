@@ -71,8 +71,8 @@ public final class ConverterOptions {
     /** KIE Server container id (surec baslatma URL'lerinde kullanilir); bos ise artifactId. */
     public String containerId = "";
     /** ark-bpm surec uygulamasi: ana sinifin anotasyonu, arayuzu ve taranacak paketler (virgullu; projenin paketi eklenir). */
-    public String processApplicationClass = "com.garantibbva.processarchitecture.springboot.ProcessApplication";
-    public String baseProcessApplicationClass = "com.garantibbva.processarchitecture.springboot.BaseProcessApplication";
+    public String processApplicationClass = "com.garantibbva.processarchitecture.springboot.app.ProcessApplication";
+    public String baseProcessApplicationClass = "com.garantibbva.processarchitecture.springboot.app.BaseProcessApplication";
     public String scanPackages = "com.garantibbva.processarchitecture, com.garantibbva.processarchitecture.springboot";
 
     // ---- servis cagrisi: ark-bpm work item handler'lari (com.garanti.ark.process.kie.workitemhandler)
