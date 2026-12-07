@@ -275,6 +275,17 @@ class ConverterTest {
                 "incoming-topics: UQActivityOperations"}) {
             assertTrue(local.contains(s), "application-local.yaml'da yok: " + s + "\n" + local);
         }
+        // KIE Server Spring Boot: tum *.enabled anahtarlari tanimli olmali (yoksa SpEL EL1041E ile acilmaz)
+        // ve kjar classpath'ten container olarak yuklenmeli
+        for (String y : new String[] {def, local}) {
+            for (String k : new String[] {"drools", "dmn", "jbpm", "jbpmui", "casemgmt", "optaplanner", "prometheus", "swagger"}) {
+                assertTrue(y.contains("\n  " + k + ":\n    enabled: "), k + " yok\n" + y);
+            }
+            assertTrue(y.contains("\nkieserver:\n") && y.contains("  classPathContainer: true\n")
+                    && y.contains("    - containerId: ih-dab-tanzim-fc\n      alias: ih-dab-tanzim-fc\n"
+                            + "      groupId: com.garantibbva.processarchitecture\n      artifactId: ih-dab-tanzim-fc-kjar\n"
+                            + "      version: 1.0.0-SNAPSHOT\n"), y);
+        }
         assertEquals("-Dspring.profiles.active=local\n", r.files.get("vm.options"));
         String run = r.files.get(".run/IhDabTanzimFcApplication.run.xml");
         xml(run);
@@ -283,6 +294,10 @@ class ConverterTest {
                 && run.contains("<module name=\"ih-dab-tanzim-fc-service\" />"), run);
         assertTrue(r.files.get(".gitignore").contains("transaction-logs/"));
         assertTrue(r.files.get(Converter.DOCUMENTATION).contains("-Dspring.profiles.active=local"));
+        assertTrue(r.files.get(Converter.DOCUMENTATION).contains("/rest/server/containers/ih-dab-tanzim-fc/processes/IH_DAB_TANZIM_FC/instances"));
+        // REST'ten tip bilgisi olmadan gelen container (Map) kaybolmaz
+        assertTrue(r.files.entrySet().stream().filter(e -> e.getKey().endsWith("surec/Surec.java")).findFirst().orElseThrow()
+                .getValue().contains("if (o instanceof Map) {\n            // REST"));
 
         // ayarlar: uygulama adi, kullanicilar, gRPC
         ConverterOptions o = new ConverterOptions();
@@ -290,7 +305,10 @@ class ConverterTest {
         o.localUsers = "ali, veli";
         o.grpcHost = "grpc.test";
         o.grpcPort = "8443";
+        o.containerId = "ihdab";
         String l2 = convert("IH_DAB_TANZIM_FC.avrasya.xml", o).files.get(res + "application-local.yaml");
+        assertTrue(l2.contains("    - containerId: ihdab\n      alias: ihdab\n") && l2.contains("  serverId: ih-dab\n"), l2);
+        o.containerId = "";
         assertTrue(l2.contains("    name: ih-dab\n") && l2.contains("        ali: WQ_585") && l2.contains("        veli: WQ_585")
                 && l2.contains("host: grpc.test") && l2.contains("port: 8443"), l2);
 
@@ -299,9 +317,11 @@ class ConverterTest {
         Files.writeString(tpl, "ark:\n  bpm:\n    authorization:\n      enabled: false\n");
         o.localYamlFile = tpl.toString();
         String l3 = convert("IH_DAB_TANZIM_FC.avrasya.xml", o).files.get(res + "application-local.yaml");
-        assertEquals("spring:\n  application:\n    name: ih-dab\n\nark:\n  bpm:\n    authorization:\n      enabled: false\n", l3);
-        Files.writeString(tpl, "spring:\n  application:\n    name: x\nark: {}\n");
-        assertEquals("spring:\n  application:\n    name: x\nark: {}\n",
+        assertTrue(l3.startsWith("spring:\n  application:\n    name: ih-dab\n\nark:\n  bpm:\n    authorization:\n      enabled: false\n\n"
+                + "# KIE Server"), l3);
+        assertTrue(l3.contains("\nkieserver:\n") && l3.contains("    - containerId: ih-dab-tanzim-fc\n"), l3);
+        Files.writeString(tpl, "spring:\n  application:\n    name: x\nark: {}\nkieserver:\n  drools:\n    enabled: true\n");
+        assertEquals("spring:\n  application:\n    name: x\nark: {}\nkieserver:\n  drools:\n    enabled: true\n",
                 convert("IH_DAB_TANZIM_FC.avrasya.xml", o).files.get(res + "application-local.yaml"));
         o.localYamlFile = dir.resolve("yok.yaml").toString();
         ConversionResult r4 = convert("IH_DAB_TANZIM_FC.avrasya.xml", o);
@@ -407,6 +427,7 @@ class ConverterTest {
         o.localUsers = "u1";
         o.grpcSecure = false;
         o.localYamlFile = "/x.yaml";
+        o.containerId = "c1";
         try (var out = Files.newOutputStream(f)) {
             o.save(out);
         }
@@ -415,5 +436,6 @@ class ConverterTest {
         assertEquals("u1", l2.localUsers);
         assertFalse(l2.grpcSecure);
         assertEquals("/x.yaml", l2.localYamlFile);
+        assertEquals("c1", l2.containerId);
     }
 }

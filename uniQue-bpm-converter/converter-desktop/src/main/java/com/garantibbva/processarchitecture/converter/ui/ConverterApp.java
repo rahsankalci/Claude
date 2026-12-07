@@ -74,6 +74,7 @@ public final class ConverterApp extends JFrame {
     private final JTextField extraParams = new JTextField();
     private final JTextField successStatuses = new JTextField();
     private final JTextField appName = new JTextField();
+    private final JTextField containerId = new JTextField();
     private final JTextField localUsers = new JTextField();
     private final JTextField localRights = new JTextField();
     private final JTextField grpcHost = new JTextField();
@@ -136,8 +137,8 @@ public final class ConverterApp extends JFrame {
         settings.addTab("Servis handler", handlerWrap);
         JPanel local = form(new String[] {"spring.application.name (bos: artifactId)", "yerel kullanicilar (virgullu)",
                         "yerel kullanici yetkileri (virgullu)", "gRPC host", "gRPC port", "gRPC secure (true/false)",
-                        "application-local.yaml sablonu (bos: yerlesik)"},
-                appName, localUsers, localRights, grpcHost, grpcPort, grpcSecure, localYaml);
+                        "application-local.yaml sablonu (bos: yerlesik)", "KIE container id (bos: artifactId)"},
+                appName, localUsers, localRights, grpcHost, grpcPort, grpcSecure, localYaml, containerId);
         JPanel localTop = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
         localTop.add(new JLabel("'local' profili: H2, Kafka kapali (vm.options + IntelliJ .run ayari uretilir)"));
         localTop.add(button("YAML sablonu sec...", e -> {
@@ -277,6 +278,7 @@ public final class ConverterApp extends JFrame {
         extraParams.setText(o.serviceExtraParams);
         successStatuses.setText(o.successStatuses);
         appName.setText(o.applicationName);
+        containerId.setText(o.containerId);
         localUsers.setText(o.localUsers);
         localRights.setText(o.localUserRights);
         grpcHost.setText(o.grpcHost);
@@ -318,6 +320,7 @@ public final class ConverterApp extends JFrame {
         o.serviceExtraParams = extraParams.getText().trim();
         o.successStatuses = successStatuses.getText().trim();
         o.applicationName = appName.getText().trim();
+        o.containerId = containerId.getText().trim();
         o.localUsers = localUsers.getText().trim();
         o.localUserRights = localRights.getText().trim();
         o.grpcHost = grpcHost.getText().trim();

@@ -294,6 +294,17 @@ final class Docs {
             md.append("- **IntelliJ**: `.run/").append(c.className).append("Application.run.xml` hazir calistirma ayaridir ")
                     .append("(*").append(c.className).append("Application (local)*, Run / Debug). Profil `local`, VM secenegi `vm.options` ile aynidir.\n");
             md.append("- `local` profili olmadan uygulama sunucu ayarlariyla (Oracle) acilmaya calisir.\n");
+            String cid = c.o.containerId == null || c.o.containerId.isBlank() ? a : c.o.containerId.trim();
+            md.append("- KIE Server ayarlari (`kieserver:` blogu, her iki YAML'da): tum `kieserver.*.enabled` anahtarlari tanimlidir ")
+                    .append("(eksikse acilista `EL1041E ... ${kieserver.dmn.enabled} || ${kieserver.drools.enabled}` hatasi alinir) ")
+                    .append("ve kjar `classPathContainer` ile `").append(cid).append("` container'i olarak otomatik yuklenir.\n");
+            md.append("\nSureci REST ile baslatma (yerel kullanici, `local` profil):\n\n```bash\n");
+            md.append("curl -u local-user:<sifre> -H 'Content-Type: application/json' -X POST \\\n");
+            md.append("  http://localhost:8080/rest/server/containers/").append(cid).append("/processes/")
+                    .append(c.processes.keySet().iterator().next()).append("/instances \\\n");
+            md.append("  -d '{\"container\": {}}'\n```\n\n");
+            md.append("`container` degiskeni duz JSON (`{\"container\": {\"alan\": ...}}`) ya da tipli ")
+                    .append("(`{\"container\": {\"").append(c.pkg).append(".model.AvrasyaContainer\": {...}}}`) verilebilir; ikisinde de veri korunur.\n");
         } else {
             md.append("java -jar ").append(a).append("-service/target/").append(a).append("-service-").append(c.o.version).append(".jar\n```\n\n");
         }

@@ -68,6 +68,8 @@ public final class ConverterOptions {
     public boolean grpcSecure = true;
     /** Verilirse application-local.yaml bu dosyadan kopyalanir (orn. calisan bir projenin application-local.yaml'i). */
     public String localYamlFile = "";
+    /** KIE Server container id (surec baslatma URL'lerinde kullanilir); bos ise artifactId. */
+    public String containerId = "";
 
     // ---- servis cagrisi: ark-bpm work item handler'lari (com.garanti.ark.process.kie.workitemhandler)
     /** GRPC, GRPC_ASYNC ya da REST: hazir ayar (arayuzde secilir; ad ve mvel ifadesini doldurur). */
@@ -160,6 +162,7 @@ public final class ConverterOptions {
         p.setProperty("grpcPort", grpcPort);
         p.setProperty("grpcSecure", String.valueOf(grpcSecure));
         p.setProperty("localYamlFile", localYamlFile);
+        p.setProperty("containerId", containerId);
         p.setProperty("serviceHandler", serviceHandler);
         p.setProperty("serviceTaskName", serviceTaskName);
         p.setProperty("serviceHandlerExpr", serviceHandlerExpr);
@@ -213,6 +216,7 @@ public final class ConverterOptions {
         o.grpcPort = p.getProperty("grpcPort", o.grpcPort);
         o.grpcSecure = Boolean.parseBoolean(p.getProperty("grpcSecure", String.valueOf(o.grpcSecure)));
         o.localYamlFile = p.getProperty("localYamlFile", o.localYamlFile);
+        o.containerId = p.getProperty("containerId", o.containerId);
         o.serviceHandler = p.getProperty("serviceHandler", o.serviceHandler);
         o.serviceTaskName = p.getProperty("serviceTaskName", o.serviceTaskName);
         o.serviceHandlerExpr = p.getProperty("serviceHandlerExpr", o.serviceHandlerExpr);
@@ -240,7 +244,7 @@ public final class ConverterOptions {
         o.serviceParentGroupId = serviceParentGroupId; o.serviceParentArtifactId = serviceParentArtifactId; o.serviceParentVersion = serviceParentVersion;
         o.serviceDependencies = serviceDependencies; o.kjarDependencies = kjarDependencies; o.kjarJacksonVersion = kjarJacksonVersion; o.gitCommitIdLenient = gitCommitIdLenient;
         o.applicationName = applicationName; o.localUsers = localUsers; o.localUserRights = localUserRights;
-        o.grpcHost = grpcHost; o.grpcPort = grpcPort; o.grpcSecure = grpcSecure; o.localYamlFile = localYamlFile;
+        o.grpcHost = grpcHost; o.grpcPort = grpcPort; o.grpcSecure = grpcSecure; o.localYamlFile = localYamlFile; o.containerId = containerId;
         o.serviceHandler = serviceHandler; o.serviceTaskName = serviceTaskName; o.serviceHandlerExpr = serviceHandlerExpr; o.serviceParamNames = serviceParamNames; o.serviceExtraParams = serviceExtraParams; o.successStatuses = successStatuses; o.programMappingFile = programMappingFile; o.defaultEndpoint = defaultEndpoint; o.defaultGrpcServiceClass = defaultGrpcServiceClass; o.defaultMethod = defaultMethod; o.defaultRequestClass = defaultRequestClass; o.defaultResponseClass = defaultResponseClass;
         o.kieVersion = kieVersion; o.defaultGroup = defaultGroup; o.errorGroup = errorGroup; o.javaRelease = javaRelease;
         return o;

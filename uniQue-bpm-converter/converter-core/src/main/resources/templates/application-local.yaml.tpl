@@ -8,6 +8,7 @@ spring:
   application:
     name: @@appName@@
 
+@@kieServer@@
 ark:
   bpm:
     authorization:
