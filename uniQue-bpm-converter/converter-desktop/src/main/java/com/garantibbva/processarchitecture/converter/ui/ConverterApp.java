@@ -61,6 +61,11 @@ public final class ConverterApp extends JFrame {
     private final JTextField svcDeps = new JTextField();
     private final JTextField kjarDeps = new JTextField();
     private final JTextField kieVersion = new JTextField();
+    private final javax.swing.JComboBox<String> handlerType = new javax.swing.JComboBox<>(new String[] {"REST", "GRPC", "GRPC_ASYNC"});
+    private final JTextField taskName = new JTextField();
+    private final JTextField handlerClass = new JTextField();
+    private final JTextField dataParam = new JTextField();
+    private final JTextField errorResult = new JTextField();
     private final JTextArea log = new JTextArea();
     private final DefaultListModel<String> fileModel = new DefaultListModel<>();
     private final JList<String> fileList = new JList<>(fileModel);
@@ -90,6 +95,22 @@ public final class ConverterApp extends JFrame {
         arkWrap.add(ark, BorderLayout.CENTER);
         settings.addTab("Proje", project);
         settings.addTab("ark-bpm baglantisi", arkWrap);
+        JPanel handler = form(new String[] {"taskName (ark-bpm handler adi)", "handler sinifi (bos: ark-bpm kaydeder)",
+                        "konteyner parametresi", "hata sonucu parametresi"},
+                taskName, handlerClass, dataParam, errorResult);
+        JPanel handlerTop = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
+        handlerTop.add(new JLabel("Servis cagrisi (ark-bpm-springboot-wih-*)"));
+        handlerTop.add(handlerType);
+        handlerType.addActionListener(e -> {
+            ConverterOptions t = new ConverterOptions();
+            t.applyHandlerPreset((String) handlerType.getSelectedItem());
+            taskName.setText(t.serviceTaskName);
+            handlerClass.setText(t.serviceHandlerClass);
+        });
+        JPanel handlerWrap = new JPanel(new BorderLayout());
+        handlerWrap.add(handlerTop, BorderLayout.NORTH);
+        handlerWrap.add(handler, BorderLayout.CENTER);
+        settings.addTab("Servis handler", handlerWrap);
 
         JPanel actions = new JPanel();
         convertBtn.setFont(convertBtn.getFont().deriveFont(Font.BOLD));
@@ -204,6 +225,11 @@ public final class ConverterApp extends JFrame {
         svcDeps.setText(o.serviceDependencies);
         kjarDeps.setText(o.kjarDependencies);
         kieVersion.setText(o.kieVersion);
+        handlerType.setSelectedItem(o.serviceHandler);
+        taskName.setText(o.serviceTaskName);
+        handlerClass.setText(o.serviceHandlerClass);
+        dataParam.setText(o.serviceDataParam);
+        errorResult.setText(o.serviceErrorResult);
     }
 
     private ConverterOptions options() {
@@ -222,6 +248,11 @@ public final class ConverterApp extends JFrame {
         o.serviceDependencies = svcDeps.getText().trim();
         o.kjarDependencies = kjarDeps.getText().trim();
         o.kieVersion = kieVersion.getText().trim();
+        o.serviceHandler = (String) handlerType.getSelectedItem();
+        o.serviceTaskName = taskName.getText().trim();
+        o.serviceHandlerClass = handlerClass.getText().trim();
+        o.serviceDataParam = dataParam.getText().trim();
+        o.serviceErrorResult = errorResult.getText().trim();
         return o;
     }
 

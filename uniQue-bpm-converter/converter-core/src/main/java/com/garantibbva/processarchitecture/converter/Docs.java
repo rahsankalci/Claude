@@ -36,6 +36,7 @@ final class Docs {
     static String build(Ctx c) {
         StringBuilder md = new StringBuilder();
         String a = c.res.artifactId;
+        boolean ark = c.o.useArkBpm;
         md.append("# ").append(c.p.name).append('\n');
         if (!c.p.description.isBlank()) {
             md.append("\n> ").append(c.p.description.replaceAll("\\s+", " ").trim()).append('\n');
@@ -78,20 +79,30 @@ final class Docs {
         for (String id : c.processes.keySet()) {
             md.append("│       │   ├── ").append(id).append(".bpmn\n");
         }
-        md.append("│       │   └── AvrasyaService.wid           servis gorevi tanimi\n");
+        md.append("│       │   └── ").append(Names.pascal(c.o.effectiveTaskName())).append(".wid  servis gorevi tanimi (").append(c.o.effectiveTaskName()).append(")\n");
         md.append("│       ├── resources/META-INF/              kmodule.xml, kie-deployment-descriptor.xml\n");
         md.append("│       └── java/").append(pp).append("/\n");
         md.append("│           ├── model/AvrasyaContainer.java  surec konteyneri (").append(c.root).append(")\n");
-        md.append("│           ├── surec/Surec.java             kosul / esleme yardimcilari\n");
-        md.append("│           └── handler/                     AvrasyaServiceWorkItemHandler, AvrasyaServiceConfig\n");
-        md.append("└── ").append(a).append("-service/                 calisma zamani (Spring Boot)\n");
-        md.append("    └── src/main/\n");
-        md.append("        ├── java/").append(pp).append("/service/\n");
-        md.append("        │   ├── ").append(c.className).append("Application.java\n");
-        md.append("        │   ├── SurecEntegrasyonController.java   /api/").append(c.slug).append("/...\n");
-        md.append("        │   ├── AvrasyaGeriDonusController.java   /api/avrasya/geri-donus/...\n");
-        md.append("        │   └── AvrasyaServiceEnvironmentPostProcessor.java\n");
-        md.append("        └── resources/                         application.properties, META-INF/spring.factories\n");
+        if (!ark) {
+            md.append("│           ├── surec/Surec.java             kosul / esleme yardimcilari\n");
+        }
+        if (ark) {
+            md.append("│           └── surec/Surec.java             kosul / esleme yardimcilari (KIE import'u yok)\n");
+            md.append("└── ").append(a).append("-service/                 calisma zamani (ark-bpm-starter)\n");
+            md.append("    └── src/main/\n");
+            md.append("        ├── java/").append(pp).append("/service/").append(c.className).append("Application.java\n");
+            md.append("        └── resources/application.properties\n");
+        } else {
+            md.append("│           └── handler/                     AvrasyaServiceWorkItemHandler, AvrasyaServiceConfig\n");
+            md.append("└── ").append(a).append("-service/                 calisma zamani (Spring Boot)\n");
+            md.append("    └── src/main/\n");
+            md.append("        ├── java/").append(pp).append("/service/\n");
+            md.append("        │   ├── ").append(c.className).append("Application.java\n");
+            md.append("        │   ├── SurecEntegrasyonController.java   /api/").append(c.slug).append("/...\n");
+            md.append("        │   ├── AvrasyaGeriDonusController.java   /api/avrasya/geri-donus/...\n");
+            md.append("        │   └── AvrasyaServiceEnvironmentPostProcessor.java\n");
+            md.append("        └── resources/                         application.properties, META-INF/spring.factories\n");
+        }
         md.append("```\n");
 
         // ------------------------------------------------------------------ maven
@@ -102,10 +113,10 @@ final class Docs {
         md.append("| kjar | `").append(c.o.groupId).append(':').append(a).append("-kjar:").append(c.o.version).append("` | ").append(kp).append(" |\n");
         md.append("| service | `").append(c.o.groupId).append(':').append(a).append("-service:").append(c.o.version).append("` | ").append(sp).append(" |\n\n");
         if (c.o.useArkBpm) {
-            md.append("Pom'larda **dogrudan KIE / jBPM bagimliligi yoktur**. KIE API, jBPM servisleri, KIE Server, Spring Boot, Jackson ")
-                    .append("ve kjar paketlemesi icin `kie-maven-plugin` ark-bpm parent'larindan gelir; surum yukseltmesi yalnizca ")
-                    .append("parent surumu degistirilerek yapilir. Koddaki `org.kie` / `org.jbpm` import'lari bu kutuphanelerin API'leridir ")
-                    .append("(work item handler arayuzu, surec / gorev servisleri).\n");
+            md.append("Projede **KIE / jBPM'e dogrudan hicbir bagimlilik ve `org.kie` / `org.jbpm` import'u yoktur**. Surec motoru, ")
+                    .append("REST uclari, guvenlik, kjar paketlemesi (`kie-maven-plugin`) ve servis cagrilarini yapan work item handler'lar ")
+                    .append("(`ark-bpm-springboot-wih-rest`, `ark-bpm-springboot-wih-grpc`) ark-bpm parent'larindan gelir. Surum yukseltmesi ")
+                    .append("yalnizca parent surumu degistirilerek yapilir; eksik bir yetenek gerekirse ark-bpm'e eklenir.\n");
             if (!c.o.serviceDependencies.isBlank() || !c.o.kjarDependencies.isBlank()) {
                 md.append("\nEk ark-bpm bagimliliklari: ");
                 if (!c.o.kjarDependencies.isBlank()) {
@@ -127,7 +138,7 @@ final class Docs {
                 .append("konteyner (`container` degiskeni) alt surece gider ve geri doner.\n");
         processDocs(md, c, c.p.root, c.p.name);
         md.append("\n### Gorev turleri\n\n");
-        md.append("- **Servis (otomatik)**: `AvrasyaService` gorevi ProgramID servisini cagirir. Servis hata dondururse ya da ")
+        md.append("- **Servis (otomatik)**: `").append(c.o.effectiveTaskName()).append("` gorevi ProgramID servisini cagirir. Servis hata dondururse ya da ")
                 .append("bitis kosulu saglanmazsa is **Hata Kuyrugu** insan gorevine duser (aktivitenin kuyrugu). ")
                 .append("Gorev `karar` ciktisiyla tamamlanir: `TEKRAR` (varsayilan, servis tekrar cagrilir) ya da `ATLA` (akis devam eder).\n");
         md.append("- **Insan gorevi**: kuyruk grubuna (`GroupId`) duser. Tamamlanirken konteyner (`Data`) guncellenir; ")
@@ -139,42 +150,75 @@ final class Docs {
         if (c.gen.programIds().isEmpty()) {
             md.append("Bu surecte otomatik (servis) aktivite yok.\n");
         } else {
-            md.append("| ProgramID | Aktivite(ler) | Adres ayari |\n|---|---|---|\n");
-            for (String id : c.gen.programIds()) {
-                md.append("| ").append(id).append(" | ").append(esc(c.gen.programNames().getOrDefault(id, ""))).append(" | `avrasya.service.program.")
-                        .append(id).append(".url` (yoksa `avrasya.service.base-url`/").append(id).append(") |\n");
+            if (ark) {
+                String cls = c.o.serviceHandlerClass.isBlank() ? "ark-bpm tarafindan kaydedilir" : "`" + c.o.serviceHandlerClass.trim() + "`";
+                md.append("Servis gorevleri ark-bpm'in work item handler'i ile calisir; bu projede handler kodu yoktur.\n\n");
+                md.append("| | |\n|---|---|\n");
+                row(md, "Handler tipi", c.o.serviceHandler);
+                row(md, "taskName", "`" + c.o.effectiveTaskName() + "`");
+                row(md, "Sinif", cls);
+                row(md, "Kayit", c.o.serviceHandlerClass.isBlank() ? "ark-bpm (descriptor'da yok)" : "`kie-deployment-descriptor.xml` (mvel)");
+                md.append("\nHer servis gorevinin parametreleri:\n\n| Yon | Ad | Deger |\n|---|---|---|\n");
+                md.append("| girdi | `ProgramID` | Avrasya program numarasi |\n");
+                md.append("| girdi | `ActivityName` | Avrasya aktivite adi |\n");
+                md.append("| girdi | `").append(c.o.effectiveDataParam()).append("` | surec konteyneri (`container`) |\n");
+                md.append("| cikti | `").append(c.o.effectiveDataParam()).append("` | guncel konteyner -> `container` |\n");
+                md.append("| cikti | `").append(c.o.effectiveErrorResult()).append("` | teknik hata mesaji (bos = basarili) -> Hata Kuyrugu |\n\n");
+                md.append("| ProgramID | Aktivite(ler) |\n|---|---|\n");
+                for (String id : c.gen.programIds()) {
+                    md.append("| ").append(id).append(" | ").append(esc(c.gen.programNames().getOrDefault(id, ""))).append(" |\n");
+                }
+                md.append("\nProgramID'lerin servis adresleri, zaman asimi, yetkilendirme ve asenkron (mainframe geri donuslu) cagri ")
+                        .append("ayarlari ark-bpm handler'inin ayarlaridir.\n");
+            } else {
+                md.append("| ProgramID | Aktivite(ler) | Adres ayari |\n|---|---|---|\n");
+                for (String id : c.gen.programIds()) {
+                    md.append("| ").append(id).append(" | ").append(esc(c.gen.programNames().getOrDefault(id, ""))).append(" | `avrasya.service.program.")
+                            .append(id).append(".url` (yoksa `avrasya.service.base-url`/").append(id).append(") |\n");
+                }
+                md.append("\nCagri sozlesmesi (`AvrasyaServiceWorkItemHandler`):\n\n```http\nPOST <adres>\nContent-Type: application/json\n")
+                        .append("X-Correlation-Id: <processInstanceId>-<workItemId>\nAuthorization: <avrasya.service.auth-header>   (tanimliysa)\n\n")
+                        .append("{\"programId\":\"").append(c.gen.programIds().iterator().next())
+                        .append("\",\"activityName\":\"...\",\"processInstanceId\":1,\"workItemId\":7,\n")
+                        .append(" \"callbackUrl\":\".../api/avrasya/geri-donus/1/7\",\"data\":{ ...konteyner... }}\n```\n\n");
+                md.append("- **Senkron** (varsayilan): `2xx` yanit; govde `{\"data\":{...}}` ya da dogrudan konteyner. Donen konteyner surece yazilir.\n");
+                md.append("- **Asenkron** (mainframe'e gidip geri donen programlar): `avrasya.service.program.<id>.mode=async` ya da servis `202` doner. ")
+                        .append("Work item acik kalir; sonuc `callbackUrl`'e `{\"data\":{...}}` veya `{\"serviceError\":\"...\"}` olarak POST edilir.\n");
+                md.append("- Handler istisna firlatmaz; teknik hata `ServiceError` olarak doner ve is Hata Kuyruguna duser.\n");
             }
-            md.append("\nCagri sozlesmesi (`AvrasyaServiceWorkItemHandler`):\n\n```http\nPOST <adres>\nContent-Type: application/json\n")
-                    .append("X-Correlation-Id: <processInstanceId>-<workItemId>\nAuthorization: <avrasya.service.auth-header>   (tanimliysa)\n\n")
-                    .append("{\"programId\":\"").append(c.gen.programIds().iterator().next())
-                    .append("\",\"activityName\":\"...\",\"processInstanceId\":1,\"workItemId\":7,\n")
-                    .append(" \"callbackUrl\":\".../api/avrasya/geri-donus/1/7\",\"data\":{ ...konteyner... }}\n```\n\n");
-            md.append("- **Senkron** (varsayilan): `2xx` yanit; govde `{\"data\":{...}}` ya da dogrudan konteyner. Donen konteyner surece yazilir.\n");
-            md.append("- **Asenkron** (mainframe'e gidip geri donen programlar): `avrasya.service.program.<id>.mode=async` ya da servis `202` doner. ")
-                    .append("Work item acik kalir; sonuc `callbackUrl`'e `{\"data\":{...}}` veya `{\"serviceError\":\"...\"}` olarak POST edilir.\n");
-            md.append("- Handler istisna firlatmaz; teknik hata `ServiceError` olarak doner ve is Hata Kuyruguna duser.\n");
-        }
 
+            }
         // ------------------------------------------------------------------ REST
         String base = "/api/" + c.slug;
         String ref = c.keyPaths.isEmpty() ? "pid-1" : String.join(":", sampleKey(c.keyPaths));
         md.append("\n## REST uclari\n\n");
-        md.append("| Metot | Yol | Aciklama |\n|---|---|---|\n");
-        md.append("| POST | `").append(base).append("/surecler` | Sureci baslatir. Govde: konteyner JSON |\n");
-        md.append("| GET | `").append(base).append("/surecler/{ref}` | Durum, aktif gorevler (alt surecler dahil), konteyner |\n");
-        md.append("| POST | `").append(base).append("/surecler/{ref}/gorevler/{gorevAdi}/tamamla` | Bekleyen gorevi tamamlar. Govde: `{\"values\":{\"yol\":\"deger\"}}` |\n");
-        md.append("| POST | `/api/avrasya/geri-donus/{processInstanceId}/{workItemId}` | Mainframe / asenkron servis geri donusu |\n\n");
-        md.append("`{ref}`: ").append(c.keyPaths.isEmpty() ? "`pid-<processInstanceId>`"
-                : "surec anahtari degerleri `:` ile (`" + String.join(" : ", c.keyPaths) + "`) ya da `pid-<processInstanceId>`").append(".\n\n");
-        md.append("```bash\n# baslat\ncurl -u <kullanici>:<sifre> -H 'Content-Type: application/json' \\\n  -d '")
-                .append(sampleJson(c.keyPaths)).append("' \\\n  http://localhost:8090").append(base).append("/surecler\n\n");
-        md.append("# durum\ncurl -u <kullanici>:<sifre> http://localhost:8090").append(base).append("/surecler/").append(ref).append("\n");
-        String firstHuman = firstHuman(c.p.root);
-        if (firstHuman != null) {
-            md.append("\n# gorev tamamla\ncurl -u <kullanici>:<sifre> -H 'Content-Type: application/json' -d '{\"values\":{}}' \\\n  \"http://localhost:8090")
-                    .append(base).append("/surecler/").append(ref).append("/gorevler/").append(firstHuman.replace(" ", "%20")).append("/tamamla\"\n");
+        if (ark) {
+            md.append("Surec baslatma, durum sorgulama ve gorev tamamlama uclari ark-bpm-springboot tarafindan saglanir. ")
+                    .append("Bu surec icin gereken bilgiler:\n\n| | |\n|---|---|\n");
+            row(md, "Container (kjar)", "`" + c.o.groupId + ":" + a + "-kjar:" + c.o.version + "`");
+            row(md, "Surec kimligi", "`" + c.p.name + "`");
+            row(md, "Surec degiskeni", "`container` (`" + c.pkg + ".model.AvrasyaContainer`)");
+            row(md, "Surec anahtari", c.keyPaths.isEmpty() ? "yok" : "`" + String.join(" : ", c.keyPaths) + "`");
+            md.append("\nOrnek `container` degeri:\n\n```json\n").append(sampleJson(c.keyPaths)).append("\n```\n");
+        } else {
+            md.append("| Metot | Yol | Aciklama |\n|---|---|---|\n");
+            md.append("| POST | `").append(base).append("/surecler` | Sureci baslatir. Govde: konteyner JSON |\n");
+            md.append("| GET | `").append(base).append("/surecler/{ref}` | Durum, aktif gorevler (alt surecler dahil), konteyner |\n");
+            md.append("| POST | `").append(base).append("/surecler/{ref}/gorevler/{gorevAdi}/tamamla` | Bekleyen gorevi tamamlar. Govde: `{\"values\":{\"yol\":\"deger\"}}` |\n");
+            md.append("| POST | `/api/avrasya/geri-donus/{processInstanceId}/{workItemId}` | Mainframe / asenkron servis geri donusu |\n\n");
+            md.append("`{ref}`: ").append(c.keyPaths.isEmpty() ? "`pid-<processInstanceId>`"
+                    : "surec anahtari degerleri `:` ile (`" + String.join(" : ", c.keyPaths) + "`) ya da `pid-<processInstanceId>`").append(".\n\n");
+            md.append("```bash\n# baslat\ncurl -u <kullanici>:<sifre> -H 'Content-Type: application/json' \\\n  -d '")
+                    .append(sampleJson(c.keyPaths)).append("' \\\n  http://localhost:8090").append(base).append("/surecler\n\n");
+            md.append("# durum\ncurl -u <kullanici>:<sifre> http://localhost:8090").append(base).append("/surecler/").append(ref).append("\n");
+            String firstHuman = firstHuman(c.p.root);
+            if (firstHuman != null) {
+                md.append("\n# gorev tamamla\ncurl -u <kullanici>:<sifre> -H 'Content-Type: application/json' -d '{\"values\":{}}' \\\n  \"http://localhost:8090")
+                        .append(base).append("/surecler/").append(ref).append("/gorevler/").append(firstHuman.replace(" ", "%20")).append("/tamamla\"\n");
+            }
+            md.append("```\n");
+
         }
-        md.append("```\n");
 
         // ------------------------------------------------------------------ kuyruklar
         md.append("\n## Kuyruk gruplari (yetkiler)\n\n");
@@ -186,26 +230,40 @@ final class Docs {
         for (Map.Entry<String, TreeSet<String>> e : groups.entrySet()) {
             md.append("| ").append(esc(e.getKey())).append(" | ").append(esc(String.join(", ", e.getValue()))).append(" |\n");
         }
-        md.append("\nMainframe geri donus ucunu cagiran teknik kullaniciya `mainframe` (veya `admin`) yetkisi verilmelidir.\n");
+        if (!ark) {
+            md.append("\nMainframe geri donus ucunu cagiran teknik kullaniciya `mainframe` (veya `admin`) yetkisi verilmelidir.\n");
+        }
 
         // ------------------------------------------------------------------ ayarlar
-        md.append("\n## Ayarlar\n\n`").append(a).append("-service/src/main/resources/application.properties` ")
-                .append("(her anahtar ortam degiskeni olarak da verilebilir: `avrasya.service.base-url` -> `AVRASYA_SERVICE_BASE_URL`).\n\n");
-        md.append("| Anahtar | Aciklama |\n|---|---|\n");
-        md.append("| `avrasya.service.base-url` | Tum ProgramID'ler icin ortak adres: `<base-url>/<ProgramID>` |\n");
-        md.append("| `avrasya.service.program.<id>.url` | Program bazinda adres |\n");
-        md.append("| `avrasya.service.program.<id>.mode` | `sync` (varsayilan) / `async` |\n");
-        md.append("| `avrasya.service.timeout-ms` | Zaman asimi (varsayilan 30000) |\n");
-        md.append("| `avrasya.service.callback-url` | Geri donus ucunun koku; Service/Route adresi olmali |\n");
-        md.append("| `avrasya.service.auth-header` | `Authorization` basligi; Secret'tan ortam degiskeni olarak verin |\n");
-        md.append("| `avrasya.geri-donus.deneme-sayisi` / `-araligi-ms` | Geri donus erken gelirse tekrar deneme (10 / 300 ms) |\n");
+        if (ark) {
+            md.append("\n## Ayarlar\n\n`").append(a).append("-service/src/main/resources/application.properties` yalnizca bu surece ozel ")
+                    .append("bilgileri tasir. Surec motoru, veritabani, guvenlik ve servis cagri ayarlarinin anahtarlari ark-bpm'dedir.\n\n");
+            md.append("Donusturucude degistirilebilenler (*ark-bpm baglantisi* sekmesi): handler tipi (REST / gRPC / gRPC async), ")
+                    .append("`taskName`, handler sinifi, konteyner ve hata parametre adlari.\n");
+        } else {
+            md.append("\n## Ayarlar\n\n`").append(a).append("-service/src/main/resources/application.properties` ")
+                    .append("(her anahtar ortam degiskeni olarak da verilebilir: `avrasya.service.base-url` -> `AVRASYA_SERVICE_BASE_URL`).\n\n");
+            md.append("| Anahtar | Aciklama |\n|---|---|\n");
+            md.append("| `avrasya.service.base-url` | Tum ProgramID'ler icin ortak adres: `<base-url>/<ProgramID>` |\n");
+            md.append("| `avrasya.service.program.<id>.url` | Program bazinda adres |\n");
+            md.append("| `avrasya.service.program.<id>.mode` | `sync` (varsayilan) / `async` |\n");
+            md.append("| `avrasya.service.timeout-ms` | Zaman asimi (varsayilan 30000) |\n");
+            md.append("| `avrasya.service.callback-url` | Geri donus ucunun koku; Service/Route adresi olmali |\n");
+            md.append("| `avrasya.service.auth-header` | `Authorization` basligi; Secret'tan ortam degiskeni olarak verin |\n");
+            md.append("| `avrasya.geri-donus.deneme-sayisi` / `-araligi-ms` | Geri donus erken gelirse tekrar deneme (10 / 300 ms) |\n");
+
+        }
 
         // ------------------------------------------------------------------ derleme
         md.append("\n## Derleme ve calistirma\n\n```bash\n");
         md.append("mvn clean install                                   # kjar + service (Java ").append(c.o.javaRelease).append(")\n");
         md.append("java -jar ").append(a).append("-service/target/").append(a).append("-service-").append(c.o.version).append(".jar\n```\n\n");
-        md.append("- kjar, BAMOE Business Central / KIE Server'a da ayrica deploy edilebilir; handler sinifi kjar'in icindedir ")
-                .append("(`kie-deployment-descriptor.xml`, `mvel`).\n");
+        if (ark) {
+            md.append("- kjar, ark-bpm tabanli herhangi bir calisma zamanina deploy edilebilir; handler ark-bpm kutuphanesindedir.\n");
+        } else {
+            md.append("- kjar, BAMOE Business Central / KIE Server'a da ayrica deploy edilebilir; handler sinifi kjar'in icindedir ")
+                    .append("(`kie-deployment-descriptor.xml`, `mvel`).\n");
+        }
         md.append("- BPMN dosyalari Business Central ya da VS Code BPMN editoru ile acilip duzenlenebilir.\n");
 
         // ------------------------------------------------------------------ uyarilar

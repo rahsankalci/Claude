@@ -1,19 +1,18 @@
 [
   [
-    "name" : "AvrasyaService",
-    "displayName" : "Avrasya Servis",
+    "name" : "@@taskName@@",
+    "displayName" : "@@taskDisplay@@",
     "category" : "@@processName@@",
-    "description" : "Avrasya ProgramID servisini REST ile cagirir (bkz. AvrasyaServiceWorkItemHandler)",
+    "description" : "@@taskDescription@@",
     "parameters" : [
       "ProgramID" : new StringDataType(),
       "ActivityName" : new StringDataType(),
-      "Data" : new ObjectDataType("@@pkg@@.model.AvrasyaContainer")
+      "@@dataParam@@" : new ObjectDataType("@@pkg@@.model.AvrasyaContainer")
     ],
     "results" : [
-      "Data" : new ObjectDataType("@@pkg@@.model.AvrasyaContainer"),
-      "ServiceError" : new StringDataType()
+      "@@dataParam@@" : new ObjectDataType("@@pkg@@.model.AvrasyaContainer"),
+      "@@errorResult@@" : new StringDataType()
     ],
-    "defaultHandler" : "mvel: new @@pkg@@.handler.AvrasyaServiceWorkItemHandler()",
-    "icon" : "defaultservicenodeicon.png"
+@@defaultHandler@@    "icon" : "defaultservicenodeicon.png"
   ]
 ]

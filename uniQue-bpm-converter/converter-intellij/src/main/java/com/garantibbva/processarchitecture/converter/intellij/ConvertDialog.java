@@ -33,6 +33,11 @@ final class ConvertDialog extends DialogWrapper {
     private final JBTextField svcDeps = new JBTextField();
     private final JBTextField kjarDeps = new JBTextField();
     private final JBTextField kieVersion = new JBTextField();
+    private final javax.swing.JComboBox<String> handlerType = new javax.swing.JComboBox<>(new String[] {"REST", "GRPC", "GRPC_ASYNC"});
+    private final JBTextField taskName = new JBTextField();
+    private final JBTextField handlerClass = new JBTextField();
+    private final JBTextField dataParam = new JBTextField();
+    private final JBTextField errorResult = new JBTextField();
 
     ConvertDialog(@Nullable Project project, String defaultOut) {
         super(project, true);
@@ -54,6 +59,17 @@ final class ConvertDialog extends DialogWrapper {
         svcDeps.setText(props.getValue(P + "svcDeps", d.serviceDependencies));
         kjarDeps.setText(props.getValue(P + "kjarDeps", d.kjarDependencies));
         kieVersion.setText(props.getValue(P + "kieVersion", d.kieVersion));
+        handlerType.setSelectedItem(props.getValue(P + "handlerType", d.serviceHandler));
+        taskName.setText(props.getValue(P + "taskName", d.serviceTaskName));
+        handlerClass.setText(props.getValue(P + "handlerClass", d.serviceHandlerClass));
+        dataParam.setText(props.getValue(P + "dataParam", d.serviceDataParam));
+        errorResult.setText(props.getValue(P + "errorResult", d.serviceErrorResult));
+        handlerType.addActionListener(e -> {
+            ConverterOptions t = new ConverterOptions();
+            t.applyHandlerPreset((String) handlerType.getSelectedItem());
+            taskName.setText(t.serviceTaskName);
+            handlerClass.setText(t.serviceHandlerClass);
+        });
         init();
     }
 
@@ -77,6 +93,12 @@ final class ConvertDialog extends DialogWrapper {
                 .addLabeledComponent("service ark-bpm bagimliliklari (virgullu)", svcDeps)
                 .addLabeledComponent("kjar bagimliliklari (virgullu)", kjarDeps)
                 .addLabeledComponent("KIE surumu (ark-bpm kapaliyken)", kieVersion)
+                .addSeparator()
+                .addLabeledComponent("Servis cagrisi (ark-bpm-springboot-wih-*)", handlerType)
+                .addLabeledComponent("taskName (ark-bpm handler adi)", taskName)
+                .addLabeledComponent("handler sinifi (bos: ark-bpm kaydeder)", handlerClass)
+                .addLabeledComponent("konteyner parametresi", dataParam)
+                .addLabeledComponent("hata sonucu parametresi", errorResult)
                 .getPanel();
         return p;
     }
@@ -101,6 +123,11 @@ final class ConvertDialog extends DialogWrapper {
         props.setValue(P + "svcDeps", svcDeps.getText().trim());
         props.setValue(P + "kjarDeps", kjarDeps.getText().trim());
         props.setValue(P + "kieVersion", kieVersion.getText().trim());
+        props.setValue(P + "handlerType", (String) handlerType.getSelectedItem());
+        props.setValue(P + "taskName", taskName.getText().trim());
+        props.setValue(P + "handlerClass", handlerClass.getText().trim());
+        props.setValue(P + "dataParam", dataParam.getText().trim());
+        props.setValue(P + "errorResult", errorResult.getText().trim());
 
         ConverterOptions o = new ConverterOptions();
         o.groupId = groupId.getText().trim();
@@ -117,6 +144,11 @@ final class ConvertDialog extends DialogWrapper {
         o.serviceDependencies = svcDeps.getText().trim();
         o.kjarDependencies = kjarDeps.getText().trim();
         o.kieVersion = kieVersion.getText().trim();
+        o.serviceHandler = (String) handlerType.getSelectedItem();
+        o.serviceTaskName = taskName.getText().trim();
+        o.serviceHandlerClass = handlerClass.getText().trim();
+        o.serviceDataParam = dataParam.getText().trim();
+        o.serviceErrorResult = errorResult.getText().trim();
         return o;
     }
 }

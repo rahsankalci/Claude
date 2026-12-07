@@ -98,7 +98,7 @@ class ConverterTest {
         assertTrue(bpmnKey.contains("com/garantibbva/processarchitecture/ebrbasictest/"));
         assertBpmnConsistent("EBR", r.files.get(bpmnKey));
         String b = r.files.get(bpmnKey);
-        assertTrue(b.contains("drools:taskName=\"AvrasyaService\""));
+        assertTrue(b.contains("drools:taskName=\"Rest\""), "ark-bpm REST handler'i");
         assertTrue(b.contains("WQ_585") && b.contains("WQ_1131"), "hata kuyrugu gruplari");
         assertTrue(b.contains("Surec.eq(Surec.v(c, \"sGK_sALL/sGK_sWIP/status_code\"), \"0\")"), "EndCondition cevrildi");
         assertTrue(b.contains("54866") && b.contains("269812"));
@@ -129,7 +129,9 @@ class ConverterTest {
 
     @Test
     void generatedProjectSkeletonIsComplete() throws Exception {
-        ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", new ConverterOptions());
+        ConverterOptions direct = new ConverterOptions();
+        direct.useArkBpm = false;
+        ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", direct);
         String pkg = "com/garantibbva/processarchitecture/ebrbasictest";
         for (String f : new String[] {"pom.xml", "CONVERSION_REPORT.md",
                 "ebr-basic-test-kjar/pom.xml", "ebr-basic-test-service/pom.xml",
@@ -180,12 +182,36 @@ class ConverterTest {
     }
 
     @Test
-    void surecHelperHasNoKieImport() throws Exception {
-        ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", new ConverterOptions());
-        String surec = r.files.get("ebr-basic-test-kjar/src/main/java/com/garantibbva/processarchitecture/ebrbasictest/surec/Surec.java");
-        assertFalse(surec.contains("import org.kie"));
-        String model = r.files.get("ebr-basic-test-kjar/src/main/java/com/garantibbva/processarchitecture/ebrbasictest/model/AvrasyaContainer.java");
-        assertFalse(model.contains("import org.kie"));
+    void arkModeGeneratesNoKieCodeAndUsesArkHandler() throws Exception {
+        ConversionResult r = convert("IH_DAB_TANZIM_FC.avrasya.xml", new ConverterOptions());
+        for (Map.Entry<String, String> e : r.files.entrySet()) {
+            if (e.getKey().endsWith(".java")) {
+                assertFalse(e.getValue().contains("org.kie") || e.getValue().contains("org.jbpm"), "KIE kodu: " + e.getKey());
+            }
+            assertFalse(e.getKey().contains("/handler/") || e.getKey().contains("Controller") || e.getKey().contains("spring.factories"),
+                    "ark modunda uretilmemeli: " + e.getKey());
+            assertFalse(e.getValue().contains("@@"), "cozulmemis yer tutucu: " + e.getKey());
+            if (e.getKey().endsWith(".xml") || e.getKey().endsWith(".bpmn")) {
+                xml(e.getValue());
+            }
+        }
+        String dd = r.files.entrySet().stream().filter(e -> e.getKey().endsWith("kie-deployment-descriptor.xml")).findFirst().orElseThrow().getValue();
+        assertTrue(dd.contains("<identifier>new com.garantibbva.processarchitecture.springboot.wih.rest.RestWorkitemhandler()</identifier>"), dd);
+        assertTrue(dd.contains("<name>Rest</name>"));
+        assertTrue(r.files.keySet().stream().anyMatch(k -> k.endsWith("/Rest.wid")));
+
+        ConverterOptions g = new ConverterOptions();
+        g.applyHandlerPreset("GRPC_ASYNC");
+        g.serviceDataParam = "Payload";
+        g.serviceHandlerClass = "";
+        ConversionResult r2 = convert("EBR_BASIC_TEST.avrasya.xml", g);
+        String b = r2.files.entrySet().stream().filter(e -> e.getKey().endsWith("EBR_BASIC_TEST.bpmn")).findFirst().orElseThrow().getValue();
+        assertTrue(b.contains("drools:taskName=\"GrpcAsync\""));
+        assertTrue(b.contains("name=\"Payload\""));
+        assertBpmnConsistent("grpc", b);
+        String dd2 = r2.files.entrySet().stream().filter(e -> e.getKey().endsWith("kie-deployment-descriptor.xml")).findFirst().orElseThrow().getValue();
+        assertTrue(dd2.contains("<work-item-handlers/>"));
+        assertTrue(r2.warnings.stream().anyMatch(w -> w.contains("Handler sinifi bos")));
     }
 
     @Test
@@ -197,8 +223,8 @@ class ConverterTest {
                 "com.garantibbva.processarchitecture.springboot:kjar-parent:2.12.0-alpha.12",
                 "com.garantibbva.processarchitecture.springboot:ark-bpm-starter-parent:2.12.0-alpha.12",
                 "### ENCLAVE", "### Fircosoft", "IH_DAB_TANZIM_FC.FIRCOSOFT.bpmn", "| 116093 |", "WQ_587",
-                "/api/ih-dab-tanzim-fc/surecler", "\"sExport_sWID\":{\"job_req_unit_num\":\"D1\"", "Java | 21",
-                "dogrudan KIE / jBPM bagimliligi yoktur"}) {
+                "Surec kimligi | `IH_DAB_TANZIM_FC`", "\"sExport_sWID\":{\"job_req_unit_num\":\"D1\"", "Java | 21",
+                "KIE / jBPM'e dogrudan hicbir bagimlilik", "RestWorkitemhandler", "| girdi | `ProgramID` |"}) {
             assertTrue(doc.contains(s), "dokumanda yok: " + s);
         }
         assertTrue(r.files.get("CONVERSION_REPORT.md") != null);

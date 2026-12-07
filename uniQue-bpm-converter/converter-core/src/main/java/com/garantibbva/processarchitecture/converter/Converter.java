@@ -80,32 +80,62 @@ public final class Converter {
                 ? "ProcessInfo'da surec anahtari (Attributes/RefNode) yok; anahtar rastgele uretilir, durum {@code pid-<id>} ile sorgulanir."
                 : "anahtar = " + String.join(" : ", keyPaths));
         v.put("programProps", programProps(gen));
+        boolean ark = opt.useArkBpm;
+        String handlerClass = ark ? opt.serviceHandlerClass.trim() : pkg + ".handler.AvrasyaServiceWorkItemHandler";
+        v.put("taskName", opt.effectiveTaskName());
+        v.put("dataParam", opt.effectiveDataParam());
+        v.put("errorResult", opt.effectiveErrorResult());
+        v.put("taskDisplay", ark ? "Avrasya Servis (" + opt.effectiveTaskName() + ")" : "Avrasya Servis");
+        v.put("taskDescription", ark
+                ? "Avrasya ProgramID servisini ark-bpm " + opt.effectiveTaskName() + " work item handler'i ile cagirir"
+                : "Avrasya ProgramID servisini REST ile cagirir (bkz. AvrasyaServiceWorkItemHandler)");
+        v.put("defaultHandler", handlerClass.isEmpty() ? "" : "    \"defaultHandler\" : \"mvel: new " + handlerClass + "()\",\n");
+        v.put("handlerClassDoc", handlerClass.isEmpty() ? "ark-bpm tarafindan kaydedilir" : handlerClass);
+        v.put("workItemHandlers", workItemHandlers(opt.effectiveTaskName(), handlerClass, gen));
+        v.put("serviceParent", opt.serviceParentGroupId + ":" + opt.serviceParentArtifactId + ":" + opt.serviceParentVersion);
+        v.put("kjarParent", opt.kjarParentGroupId + ":" + opt.kjarParentArtifactId + ":" + opt.kjarParentVersion);
+        StringBuilder pl = new StringBuilder();
+        for (String id : gen.programIds()) {
+            pl.append("#   ").append(id).append("  ").append(gen.programNames().getOrDefault(id, "")).append('\n');
+        }
+        v.put("programList", pl.length() == 0 ? "#   -\n" : pl.toString());
 
         // ---- BPMN'ler
         for (Map.Entry<String, String> e : processes.entrySet()) {
             res.files.put(kjar + "src/main/resources/" + pkgPath + "/" + e.getKey() + ".bpmn", e.getValue());
         }
-        res.files.put(kjar + "src/main/resources/" + pkgPath + "/AvrasyaService.wid", Templates.render("AvrasyaService.wid.tpl", v));
+        res.files.put(kjar + "src/main/resources/" + pkgPath + "/" + Names.pascal(opt.effectiveTaskName()) + ".wid",
+                Templates.render("AvrasyaService.wid.tpl", v));
         res.files.put(kjar + "src/main/resources/META-INF/kmodule.xml", Templates.render("kmodule.xml.tpl", v));
         res.files.put(kjar + "src/main/resources/META-INF/kie-deployment-descriptor.xml",
                 Templates.render("kie-deployment-descriptor.xml.tpl", v));
         // ---- kjar Java
         res.files.put(kjar + "src/main/java/" + pkgPath + "/model/AvrasyaContainer.java", Templates.render("AvrasyaContainer.java.tpl", v));
         res.files.put(kjar + "src/main/java/" + pkgPath + "/surec/Surec.java", Templates.render("Surec.java.tpl", v));
-        res.files.put(kjar + "src/main/java/" + pkgPath + "/handler/AvrasyaServiceWorkItemHandler.java",
-                Templates.render("AvrasyaServiceWorkItemHandler.java.tpl", v));
-        res.files.put(kjar + "src/main/java/" + pkgPath + "/handler/AvrasyaServiceConfig.java",
-                Templates.render("AvrasyaServiceConfig.java.tpl", v));
-        // ---- service
-        res.files.put(svc + "src/main/java/" + pkgPath + "/service/" + className + "Application.java", Templates.render("Application.java.tpl", v));
-        res.files.put(svc + "src/main/java/" + pkgPath + "/service/AvrasyaServiceEnvironmentPostProcessor.java",
-                Templates.render("AvrasyaServiceEnvironmentPostProcessor.java.tpl", v));
-        res.files.put(svc + "src/main/java/" + pkgPath + "/service/SurecEntegrasyonController.java",
-                Templates.render("SurecEntegrasyonController.java.tpl", v));
-        res.files.put(svc + "src/main/java/" + pkgPath + "/service/AvrasyaGeriDonusController.java",
-                Templates.render("AvrasyaGeriDonusController.java.tpl", v));
-        res.files.put(svc + "src/main/resources/application.properties", Templates.render("application.properties.tpl", v));
-        res.files.put(svc + "src/main/resources/META-INF/spring.factories", Templates.render("spring.factories.tpl", v));
+        if (ark) {
+            // Servis cagrisi, surec motoru ve REST uclari ark-bpm-springboot'tan gelir: KIE kodu uretilmez.
+            res.files.put(svc + "src/main/java/" + pkgPath + "/service/" + className + "Application.java",
+                    Templates.render("Application-ark.java.tpl", v));
+            res.files.put(svc + "src/main/resources/application.properties", Templates.render("application-ark.properties.tpl", v));
+            if (handlerClass.isEmpty()) {
+                res.warnings.add("Handler sinifi bos: '" + opt.effectiveTaskName() + "' handler'inin ark-bpm tarafindan kaydedildigini dogrulayin.");
+            }
+        } else {
+            res.files.put(kjar + "src/main/java/" + pkgPath + "/handler/AvrasyaServiceWorkItemHandler.java",
+                    Templates.render("AvrasyaServiceWorkItemHandler.java.tpl", v));
+            res.files.put(kjar + "src/main/java/" + pkgPath + "/handler/AvrasyaServiceConfig.java",
+                    Templates.render("AvrasyaServiceConfig.java.tpl", v));
+            // ---- service
+            res.files.put(svc + "src/main/java/" + pkgPath + "/service/" + className + "Application.java", Templates.render("Application.java.tpl", v));
+            res.files.put(svc + "src/main/java/" + pkgPath + "/service/AvrasyaServiceEnvironmentPostProcessor.java",
+                    Templates.render("AvrasyaServiceEnvironmentPostProcessor.java.tpl", v));
+            res.files.put(svc + "src/main/java/" + pkgPath + "/service/SurecEntegrasyonController.java",
+                    Templates.render("SurecEntegrasyonController.java.tpl", v));
+            res.files.put(svc + "src/main/java/" + pkgPath + "/service/AvrasyaGeriDonusController.java",
+                    Templates.render("AvrasyaGeriDonusController.java.tpl", v));
+            res.files.put(svc + "src/main/resources/application.properties", Templates.render("application.properties.tpl", v));
+            res.files.put(svc + "src/main/resources/META-INF/spring.factories", Templates.render("spring.factories.tpl", v));
+        }
         // ---- pom'lar
         res.files.put("pom.xml", PomWriter.aggregator(opt, artifactId, p.name));
         res.files.put(kjar + "pom.xml", PomWriter.kjar(opt, artifactId, p.name));
@@ -188,6 +218,23 @@ public final class Converter {
             }
         }
         return res;
+    }
+
+    private static String workItemHandlers(String name, String handlerClass, BpmnGenerator gen) {
+        String ids = gen.programIds().isEmpty() ? "-" : String.join(", ", gen.programIds());
+        if (handlerClass.isEmpty()) {
+            return "  <!-- '" + name + "' work item handler'i ark-bpm tarafindan kaydedilir (ProgramID: " + ids + ") -->\n"
+                    + "  <work-item-handlers/>\n";
+        }
+        return "  <work-item-handlers>\n"
+                + "    <!-- Avrasya otomatik aktiviteleri (ProgramID: " + ids + ") -->\n"
+                + "    <work-item-handler>\n"
+                + "      <resolver>mvel</resolver>\n"
+                + "      <identifier>new " + handlerClass + "()</identifier>\n"
+                + "      <parameters/>\n"
+                + "      <name>" + Names.xmlEscape(name) + "</name>\n"
+                + "    </work-item-handler>\n"
+                + "  </work-item-handlers>\n";
     }
 
     private static String programProps(BpmnGenerator gen) {

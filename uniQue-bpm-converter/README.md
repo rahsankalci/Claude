@@ -34,12 +34,12 @@ IntelliJ eklentisi (ağı açık bir makinede): `cd converter-intellij && ./grad
                                    REST uçları, kuyruk grupları, ayarlar, derleme/çalıştırma
   CONVERSION_REPORT.md             (aktivite eşlemesi, uyarılar, sonraki adımlar)
   <artifactId>-kjar/               parent: ark-bpm kjar-parent   (packaging kjar)
-    src/main/resources/<paket>/    <SÜREÇ>.bpmn  (+ her Avrasya bloğu için <SÜREÇ>.<BLOK>.bpmn), AvrasyaService.wid
-    src/main/resources/META-INF/   kmodule.xml, kie-deployment-descriptor.xml
-    src/main/java/<paket>/         model/AvrasyaContainer, surec/Surec, handler/AvrasyaServiceWorkItemHandler (+Config)
+    src/main/resources/<paket>/    <SÜREÇ>.bpmn  (+ her Avrasya bloğu için <SÜREÇ>.<BLOK>.bpmn), Rest.wid
+    src/main/resources/META-INF/   kmodule.xml, kie-deployment-descriptor.xml (ark-bpm handler kaydı)
+    src/main/java/<paket>/         model/AvrasyaContainer, surec/Surec        (KIE import'u yok)
   <artifactId>-service/            parent: ark-bpm-starter-parent
-    src/main/java/<paket>/service/ Application, SurecEntegrasyonController, AvrasyaGeriDonusController, ...
-    src/main/resources/            application.properties (ProgramID başına url/mode satırları)
+    src/main/java/<paket>/service/ <Süreç>Application                        (yalnızca Spring Boot)
+    src/main/resources/            application.properties
 ```
 
 ### ark-bpm bağlantısı ve Java 21
@@ -52,9 +52,23 @@ IntelliJ eklentisi (ağı açık bir makinede): `cd converter-intellij && ./grad
 
 Sürüm yükseltmek için arayüzün *ark-bpm bağlantısı* sekmesinde parent sürümünü değiştirmek yeterli. Ek ark-bpm kütüphanesi gerekirse
 "bağımlılıklar" alanlarına `artifactId` ya da `groupId:artifactId` olarak yazılır. Üretilen kod `maven.compiler.release=21` ile derlenir.
-Koddaki `org.kie` / `org.jbpm` import'ları (work item handler arayüzü, süreç/görev servisleri) bu parent'ların getirdiği API'lerdir;
-`Surec` yardımcısı ve veri modeli KIE import'u içermez.
-`--no-ark` / "ark-bpm'e bağla" kutusunu kapatmak doğrudan KIE 7.74 pom'ları üretir (yalnızca deneme/doğrulama için).
+Üretilen kodda **hiç `org.kie` / `org.jbpm` import'u yoktur**: süreç motoru, REST uçları ve servis çağrısı yapan work item
+handler'lar ark-bpm-springboot'tan gelir. Eksik bir yetenek gerekirse ark-bpm'e eklenir.
+
+### Servis görevleri: ark-bpm work item handler'ları
+Avrasya otomatik aktiviteleri, ark-bpm'in hazır handler'larına giden BPMN servis görevleridir (*Servis handler* sekmesi):
+
+| Seçim | taskName | Sınıf (varsayılan, doğrulanmalı) |
+|---|---|---|
+| REST (varsayılan) | `Rest` | `com.garantibbva.processarchitecture.springboot.wih.rest.RestWorkitemhandler` |
+| GRPC | `Grpc` | `com.garantibbva.processarchitecture.springboot.wih.grpc.GrpcWorkitemhandler` |
+| GRPC_ASYNC | `GrpcAsync` | `com.garantibbva.processarchitecture.springboot.wih.grpc.GrpcAsyncWorkitemhandler` |
+
+Sınıf `kie-deployment-descriptor.xml`'e mvel ile yazılır; alan boş bırakılırsa kaydı ark-bpm'in yaptığı varsayılır.
+Görev parametreleri: girdi `ProgramID`, `ActivityName`, `Data` (konteyner); çıktı `Data`, `ServiceError`.
+`Data` / `ServiceError` adları sekmeden değiştirilebilir.
+`--no-ark` / "ark-bpm'e bağla" kutusunu kapatmak doğrudan KIE 7.74 pom'ları ve kendi handler / controller kodunu üretir
+(yalnızca ark-bpm olmadan deneme/doğrulama için).
 
 ## Dönüşüm kuralları
 

@@ -10,16 +10,7 @@
   <event-listeners/>
   <task-event-listeners/>
   <globals/>
-  <work-item-handlers>
-    <!-- Avrasya otomatik aktiviteleri (ProgramID: @@programIds@@) -->
-    <work-item-handler>
-      <resolver>mvel</resolver>
-      <identifier>new @@pkg@@.handler.AvrasyaServiceWorkItemHandler()</identifier>
-      <parameters/>
-      <name>AvrasyaService</name>
-    </work-item-handler>
-  </work-item-handlers>
-  <environment-entries/>
+@@workItemHandlers@@  <environment-entries/>
   <configurations/>
   <required-roles/>
   <remoteable-classes>

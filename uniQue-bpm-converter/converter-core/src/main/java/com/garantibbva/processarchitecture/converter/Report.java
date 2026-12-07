@@ -50,12 +50,18 @@ final class Report {
         md.append("\n## Siradaki adimlar\n\n");
         md.append("1. `").append(res.artifactId).append("-kjar/pom.xml` ve `").append(res.artifactId)
                 .append("-service/pom.xml` icindeki ark-bpm parent / bagimlilik koordinatlarini ark-bpm reposundaki gercek pom.xml'lerle dogrulayin.\n");
-        md.append("2. `").append(res.artifactId).append("-service/src/main/resources/application.properties` icinde ProgramID servis adreslerini girin; ")
-                .append("mainframe'e gidip geri donen programlar icin `.mode=async` yapin.\n");
+        if (o.useArkBpm) {
+            md.append("2. Servis gorevleri ark-bpm `").append(o.effectiveTaskName()).append("` handler'ina baglidir: parametre adlarini (`ProgramID`, `ActivityName`, `")
+                    .append(o.effectiveDataParam()).append("`, `").append(o.effectiveErrorResult())
+                    .append("`) handler'in bekledikleriyle karsilastirin; ProgramID adreslerini ark-bpm handler ayarlarina girin.\n");
+        } else {
+            md.append("2. `").append(res.artifactId).append("-service/src/main/resources/application.properties` icinde ProgramID servis adreslerini girin; ")
+                    .append("mainframe'e gidip geri donen programlar icin `.mode=async` yapin.\n");
+        }
         md.append("3. Uyarilari gozden gecirin (ozellikle cok cikisli kosullar ve cevrilemeyen kosullar).\n");
         md.append("4. `mvn clean install` ile kjar'i derleyin; BPMN'leri Business Central / VS Code BPMN editorunde acip akisi dogrulayin.\n\n");
         md.append("## Donusum kurallari\n\n");
-        md.append("- `StartOption=A` -> `AvrasyaService` servis gorevi; `EndCondition` saglanmaz ya da teknik hata olursa **Hata Kuyrugu** insan gorevi (karar: TEKRAR / ATLA).\n");
+        md.append("- `StartOption=A` -> `").append(o.effectiveTaskName()).append("` servis gorevi; `EndCondition` saglanmaz ya da teknik hata olursa **Hata Kuyrugu** insan gorevi (karar: TEKRAR / ATLA).\n");
         md.append("- `StartOption=M` -> insan gorevi; `WorkQueueOption=S` -> grup `WQ_<id>`, `C` -> konteynerdeki degerden grup. `EndCondition` saglanmazsa gorev yeniden acilir.\n");
         md.append("- `Block` -> ayri BPMN + call activity (konteyner `container` degiskeniyle gider/gelir).\n");
         md.append("- Baglanti: tek cikis duz akis; cok cikisin hepsi `TRUE` ise paralel (AND), degilse kosullu (XOR, ilk dogru dal).\n");

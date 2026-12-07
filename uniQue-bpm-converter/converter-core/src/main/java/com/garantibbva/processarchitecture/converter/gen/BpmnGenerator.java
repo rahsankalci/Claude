@@ -395,7 +395,7 @@ public final class BpmnGenerator {
             programNames.merge(pid, a.name, (x, y) -> x.contains(y) ? x : x + ", " + y);
         }
         Node t = g.add(base, "task", a.name, 140, 70);
-        t.attrs = " drools:taskName=\"AvrasyaService\"";
+        t.attrs = " drools:taskName=\"" + xmlEscape(opt.effectiveTaskName()) + "\"";
         t.pre = docAndMeta(a, scriptFor(a, null));
         t.post = ioSpecService(t.id, pid, a.name);
         Node chk = g.gateway(base + "_Kontrol", "Bitis Kosulu", false, true);
@@ -529,16 +529,18 @@ public final class BpmnGenerator {
     }
 
     private String ioSpecService(String id, String programId, String activityName) {
+        String dp = xmlEscape(opt.effectiveDataParam());
+        String er = xmlEscape(opt.effectiveErrorResult());
         StringBuilder io = new StringBuilder("<bpmn2:ioSpecification>\n");
         String[] strs = {"TaskName", "ProgramID", "ActivityName"};
         for (String s : strs) {
             io.append("        <bpmn2:dataInput id=\"").append(id).append('_').append(s).append("InputX\" drools:dtype=\"String\" itemSubjectRef=\"_StringItem\" name=\"").append(s).append("\"/>\n");
         }
         io.append("        <bpmn2:dataInput id=\"").append(id).append("_DataInputX\" drools:dtype=\"").append(containerFqcn())
-                .append("\" itemSubjectRef=\"").append(CONTAINER_TYPE_ITEM).append("\" name=\"Data\"/>\n");
+                .append("\" itemSubjectRef=\"").append(CONTAINER_TYPE_ITEM).append("\" name=\"" + dp + "\"/>\n");
         io.append("        <bpmn2:dataOutput id=\"").append(id).append("_DataOutputX\" drools:dtype=\"").append(containerFqcn())
-                .append("\" itemSubjectRef=\"").append(CONTAINER_TYPE_ITEM).append("\" name=\"Data\"/>\n");
-        io.append("        <bpmn2:dataOutput id=\"").append(id).append("_ServiceErrorOutputX\" drools:dtype=\"String\" itemSubjectRef=\"_StringItem\" name=\"ServiceError\"/>\n");
+                .append("\" itemSubjectRef=\"").append(CONTAINER_TYPE_ITEM).append("\" name=\"" + dp + "\"/>\n");
+        io.append("        <bpmn2:dataOutput id=\"").append(id).append("_ServiceErrorOutputX\" drools:dtype=\"String\" itemSubjectRef=\"_StringItem\" name=\"" + er + "\"/>\n");
         io.append("        <bpmn2:inputSet>");
         for (String s : strs) {
             io.append("<bpmn2:dataInputRefs>").append(id).append('_').append(s).append("InputX</bpmn2:dataInputRefs>");
@@ -547,10 +549,10 @@ public final class BpmnGenerator {
         io.append("        <bpmn2:outputSet><bpmn2:dataOutputRefs>").append(id).append("_DataOutputX</bpmn2:dataOutputRefs><bpmn2:dataOutputRefs>")
                 .append(id).append("_ServiceErrorOutputX</bpmn2:dataOutputRefs></bpmn2:outputSet>\n");
         io.append("      </bpmn2:ioSpecification>\n");
-        io.append("      ").append(assignConst(id, "TaskName", "AvrasyaService")).append('\n');
+        io.append("      ").append(assignConst(id, "TaskName", opt.effectiveTaskName())).append('\n');
         io.append("      ").append(assignConst(id, "ProgramID", programId)).append('\n');
         io.append("      ").append(assignConst(id, "ActivityName", activityName)).append('\n');
-        io.append("      ").append(assignVar(id, "Data", CONTAINER_VAR)).append('\n');
+        io.append("      <bpmn2:dataInputAssociation><bpmn2:sourceRef>").append(CONTAINER_VAR).append("</bpmn2:sourceRef><bpmn2:targetRef>").append(id).append("_DataInputX</bpmn2:targetRef></bpmn2:dataInputAssociation>\n");
         io.append("      <bpmn2:dataOutputAssociation><bpmn2:sourceRef>").append(id).append("_DataOutputX</bpmn2:sourceRef><bpmn2:targetRef>")
                 .append(CONTAINER_VAR).append("</bpmn2:targetRef></bpmn2:dataOutputAssociation>\n");
         io.append("      <bpmn2:dataOutputAssociation><bpmn2:sourceRef>").append(id).append("_ServiceErrorOutputX</bpmn2:sourceRef><bpmn2:targetRef>serviceError</bpmn2:targetRef></bpmn2:dataOutputAssociation>");
