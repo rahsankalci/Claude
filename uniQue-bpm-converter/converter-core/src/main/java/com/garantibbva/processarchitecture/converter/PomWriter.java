@@ -116,6 +116,12 @@ final class PomWriter {
                     .append("    <mvel.version>2.5.2.Final</mvel.version>\n")
                     .append("    <jackson.version>2.15.0</jackson.version>\n");
         }
+        boolean gitGuard = o.useArkBpm && o.gitCommitIdLenient;
+        if (gitGuard) {
+            x.append("    <!-- git-commit-id-maven-plugin (parent'tan) varsayilan olarak atlanir; asagidaki 'git-bilgisi' profili\n")
+                    .append("         proje git deposunda ve en az bir commit varken onu acar. Elle: -Dmaven.gitcommitid.skip=false -->\n")
+                    .append("    <maven.gitcommitid.skip>true</maven.gitcommitid.skip>\n");
+        }
         x.append("  </properties>\n\n");
         if (!o.useArkBpm) {
             x.append("  <dependencyManagement>\n    <dependencies>\n"
@@ -151,19 +157,23 @@ final class PomWriter {
                     + "        <artifactId>spring-boot-maven-plugin</artifactId>\n        <version>${spring-boot.version}</version>\n"
                     + "      </plugin>\n    </plugins>\n  </build>\n");
         }
-        if (o.useArkBpm && o.gitCommitIdLenient) {
+        if (gitGuard) {
+            // Eklenti, git deposu yoksa (failOnNoGitDirectory) ve depoda hic commit yoksa ("Could not get HEAD Ref")
+            // build'i kirar; ikincisi hicbir ayarla kapatilamaz. Bu yuzden yalnizca ilk commit'ten sonra calistirilir:
+            // .git/logs/HEAD ilk commit (ya da clone) ile olusur.
             x.append("\n  <build>\n    <plugins>\n")
-                    .append("      <!-- ").append(o.serviceParentArtifactId).append("'tan gelen git-commit-id-maven-plugin, proje git deposu degilse\n")
-                    .append("           ya da depoda commit yoksa build'i kirar. Uretilen proje git'e alinmadan da derlensin diye\n")
-                    .append("           bu durumda yalnizca uyari verir (surum parent'tan gelir). -->\n")
                     .append("      <plugin>\n")
                     .append("        <groupId>io.github.git-commit-id</groupId>\n")
                     .append("        <artifactId>git-commit-id-maven-plugin</artifactId>\n")
                     .append("        <configuration>\n")
                     .append("          <failOnNoGitDirectory>false</failOnNoGitDirectory>\n")
-                    .append("          <failOnUnableToRetrieveCommitId>false</failOnUnableToRetrieveCommitId>\n")
                     .append("        </configuration>\n")
-                    .append("      </plugin>\n    </plugins>\n  </build>\n");
+                    .append("      </plugin>\n    </plugins>\n  </build>\n\n")
+                    .append("  <profiles>\n    <profile>\n      <!-- proje git deposunda ve commit varsa build bilgisine (git.properties) commit yazilir -->\n")
+                    .append("      <id>git-bilgisi</id>\n")
+                    .append("      <activation><file><exists>${basedir}/../.git/logs/HEAD</exists></file></activation>\n")
+                    .append("      <properties><maven.gitcommitid.skip>false</maven.gitcommitid.skip></properties>\n")
+                    .append("    </profile>\n  </profiles>\n");
         }
         x.append("</project>\n");
         return x.toString();

@@ -48,8 +48,8 @@ public final class ConverterOptions {
      */
     public String kjarJacksonVersion = "2.15.0";
     /**
-     * true: service pom'unda parent'tan gelen git-commit-id-maven-plugin, git deposu / commit yoksa build'i
-     * kirmaz (failOnNoGitDirectory / failOnUnableToRetrieveCommitId = false).
+     * true: service pom'unda parent'tan gelen git-commit-id-maven-plugin yalnizca proje git deposunda ve en az
+     * bir commit varken calisir; aksi halde atlanir (git deposu / commit yokken build kirilmaz).
      */
     public boolean gitCommitIdLenient = true;
 
