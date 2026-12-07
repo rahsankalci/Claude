@@ -1,0 +1,337 @@
+package com.garantibbva.processarchitecture.converter;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+
+class ConverterTest {
+
+    private static Document xml(String s) throws Exception {
+        DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
+        f.setNamespaceAware(true);
+        return f.newDocumentBuilder().parse(new ByteArrayInputStream(s.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /** BPMN butunlugu: kimlikler benzersiz, akislar var olan dugumlere bagli, jBPM'in giris kurallari saglanir. */
+    private static void assertBpmnConsistent(String name, String bpmn) throws Exception {
+        Document d = xml(bpmn);
+        NodeList all = d.getElementsByTagNameNS("http://www.omg.org/spec/BPMN/20100524/MODEL", "*");
+        Set<String> ids = new HashSet<>();
+        Map<String, String> tagOf = new HashMap<>();
+        for (int i = 0; i < all.getLength(); i++) {
+            Element e = (Element) all.item(i);
+            if (e.hasAttribute("id") && e.getParentNode() != null && !"definitions".equals(e.getLocalName())) {
+                String tag = e.getLocalName();
+                if (tag.equals("sequenceFlow") || tag.endsWith("Event") || tag.endsWith("Gateway") || tag.endsWith("Task")
+                        || tag.equals("task") || tag.equals("callActivity")) {
+                    assertTrue(ids.add(e.getAttribute("id")), name + ": yinelenen id " + e.getAttribute("id"));
+                    tagOf.put(e.getAttribute("id"), tag);
+                }
+            }
+        }
+        Map<String, Integer> in = new HashMap<>();
+        Map<String, Integer> out = new HashMap<>();
+        NodeList flows = d.getElementsByTagNameNS("http://www.omg.org/spec/BPMN/20100524/MODEL", "sequenceFlow");
+        assertTrue(flows.getLength() > 0, name + ": akis yok");
+        for (int i = 0; i < flows.getLength(); i++) {
+            Element f = (Element) flows.item(i);
+            assertTrue(tagOf.containsKey(f.getAttribute("sourceRef")), name + ": kaynak yok " + f.getAttribute("sourceRef"));
+            assertTrue(tagOf.containsKey(f.getAttribute("targetRef")), name + ": hedef yok " + f.getAttribute("targetRef"));
+            in.merge(f.getAttribute("targetRef"), 1, Integer::sum);
+            out.merge(f.getAttribute("sourceRef"), 1, Integer::sum);
+        }
+        for (Map.Entry<String, String> e : tagOf.entrySet()) {
+            String id = e.getKey();
+            String tag = e.getValue();
+            int i = in.getOrDefault(id, 0);
+            int o = out.getOrDefault(id, 0);
+            if (tag.equals("sequenceFlow")) {
+                continue;
+            }
+            if (tag.endsWith("Gateway")) {
+                // jBPM: birlestirme kapisi >1 giris, dal kapisi >1 cikis ister
+                assertTrue(i > 1 || o > 1, name + ": kapi " + id + " (giris " + i + ", cikis " + o + ")");
+                assertFalse(i > 1 && o > 1, name + ": karma kapi " + id);
+            } else if (tag.equals("startEvent")) {
+                assertEquals(0, i, name + ": Start girisi var");
+                assertTrue(o >= 1, name + ": Start cikissiz");
+            } else {
+                assertEquals(1, i, name + ": " + id + " (" + tag + ") giris sayisi");
+                if (!tag.equals("endEvent")) {
+                    assertEquals(1, o, name + ": " + id + " (" + tag + ") cikis sayisi");
+                }
+            }
+        }
+        // varsayilan akis kapinin cikislarindan biri olmali
+        NodeList gws = d.getElementsByTagNameNS("http://www.omg.org/spec/BPMN/20100524/MODEL", "exclusiveGateway");
+        for (int i = 0; i < gws.getLength(); i++) {
+            Element g = (Element) gws.item(i);
+            if (g.hasAttribute("default")) {
+                assertTrue(ids.contains(g.getAttribute("default")), name + ": default akis yok");
+            }
+        }
+    }
+
+    private ConversionResult convert(String res, ConverterOptions o) throws Exception {
+        return new Converter(o).convert(ParserTest.resource(res));
+    }
+
+    @Test
+    void ebrBasicTestProducesConsistentProject() throws Exception {
+        ConverterOptions eo = new ConverterOptions();
+        eo.defaultGrpcServiceClass = "com.ornek.AvrasyaServiceGrpc";
+        eo.defaultMethod = "call{programId}";
+        eo.defaultRequestClass = "com.ornek.Request";
+        ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", eo);
+        assertEquals("ebr-basic-test", r.artifactId);
+        assertTrue(r.warnings.isEmpty(), r.warnings::toString);
+        String bpmnKey = r.files.keySet().stream().filter(k -> k.endsWith("EBR_BASIC_TEST.bpmn")).findFirst().orElseThrow();
+        assertTrue(bpmnKey.contains("com/garantibbva/processarchitecture/ebrbasictest/"));
+        assertBpmnConsistent("EBR", r.files.get(bpmnKey));
+        String b = r.files.get(bpmnKey);
+        assertTrue(b.contains("drools:taskName=\"grpc\""), "ark-bpm gRPC handler'i");
+        assertTrue(b.contains("WQ_585") && b.contains("WQ_1131"), "hata kuyrugu gruplari");
+        assertTrue(b.contains("Surec.eq(Surec.v(c, \"sGK_sALL/sGK_sWIP/status_code\"), \"0\")"), "EndCondition cevrildi");
+        assertTrue(b.contains("54866") && b.contains("269812"));
+    }
+
+    @Test
+    void bigTruncatedProcessProducesBlocksAndHumanTasks() throws Exception {
+        ConversionResult r = convert("IH_DAB_TANZIM_FC.avrasya.xml", new ConverterOptions());
+        long bpmns = r.files.keySet().stream().filter(k -> k.endsWith(".bpmn")).count();
+        assertEquals(5, bpmns);
+        for (Map.Entry<String, String> e : r.files.entrySet()) {
+            if (e.getKey().endsWith(".bpmn")) {
+                assertBpmnConsistent(e.getKey(), e.getValue());
+            }
+        }
+        String main = r.files.entrySet().stream().filter(e -> e.getKey().endsWith("/IH_DAB_TANZIM_FC.bpmn"))
+                .findFirst().orElseThrow().getValue();
+        assertTrue(main.contains("calledElement=\"IH_DAB_TANZIM_FC.ENCLAVE\""));
+        String giris = r.files.entrySet().stream().filter(e -> e.getKey().endsWith("DAB_TANZIM_GIRIS.bpmn"))
+                .findFirst().orElseThrow().getValue();
+        assertTrue(giris.contains("<bpmn2:userTask id=\"Portfoy_Belirleme1\""));
+        assertTrue(giris.contains("WQ_587"));
+        assertTrue(giris.contains("uGrup"), "WorkQueueFromContainer -> degiskenden grup");
+        assertTrue(giris.contains("Surec.set(c, \"sExport_sQUE/qKuyrukAdi\"") || giris.contains("sExport_sALL/sExport_sQUE/qKuyrukAdi"),
+                "C esleme (qKuyrukAdi) script'te");
+        assertTrue(r.warnings.stream().anyMatch(w -> w.contains("kesik")));
+    }
+
+    @Test
+    void generatedProjectSkeletonIsComplete() throws Exception {
+        ConverterOptions direct = new ConverterOptions();
+        direct.useArkBpm = false;
+        ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", direct);
+        String pkg = "com/garantibbva/processarchitecture/ebrbasictest";
+        for (String f : new String[] {"pom.xml", "CONVERSION_REPORT.md",
+                "ebr-basic-test-kjar/pom.xml", "ebr-basic-test-service/pom.xml",
+                "ebr-basic-test-kjar/src/main/java/" + pkg + "/model/AvrasyaContainer.java",
+                "ebr-basic-test-kjar/src/main/java/" + pkg + "/surec/Surec.java",
+                "ebr-basic-test-kjar/src/main/java/" + pkg + "/handler/AvrasyaServiceWorkItemHandler.java",
+                "ebr-basic-test-kjar/src/main/java/" + pkg + "/handler/AvrasyaServiceConfig.java",
+                "ebr-basic-test-kjar/src/main/resources/META-INF/kmodule.xml",
+                "ebr-basic-test-kjar/src/main/resources/META-INF/kie-deployment-descriptor.xml",
+                "ebr-basic-test-kjar/src/main/resources/" + pkg + "/AvrasyaService.wid",
+                "ebr-basic-test-service/src/main/java/" + pkg + "/service/SurecEntegrasyonController.java",
+                "ebr-basic-test-service/src/main/java/" + pkg + "/service/AvrasyaGeriDonusController.java",
+                "ebr-basic-test-service/src/main/resources/application.properties",
+                "ebr-basic-test-service/src/main/resources/META-INF/spring.factories"}) {
+            assertTrue(r.files.containsKey(f), "eksik: " + f);
+        }
+        for (Map.Entry<String, String> e : r.files.entrySet()) {
+            assertFalse(e.getValue().contains("@@"), "cozulmemis yer tutucu: " + e.getKey());
+            if (e.getKey().endsWith(".xml") || e.getKey().endsWith(".bpmn")) {
+                xml(e.getValue()); // iyi bicimli
+            }
+        }
+        assertTrue(r.files.get("ebr-basic-test-service/src/main/resources/application.properties").contains("avrasya.service.program.269812"));
+    }
+
+    @Test
+    void arkModeLinksPomsToArkBpmParentsNotKie() throws Exception {
+        ConverterOptions o = new ConverterOptions();
+        ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", o);
+        String kjar = r.files.get("ebr-basic-test-kjar/pom.xml");
+        String svc = r.files.get("ebr-basic-test-service/pom.xml");
+        String parent = "<groupId>com.garantibbva.processarchitecture.springboot</groupId>";
+        assertTrue(kjar.contains(parent + "\n    <artifactId>kjar-parent</artifactId>\n    <version>2.12.0-alpha.12</version>"), kjar);
+        assertTrue(svc.contains(parent + "\n    <artifactId>ark-bpm-starter-parent</artifactId>\n    <version>2.12.0-alpha.12</version>"), svc);
+        assertTrue(kjar.contains("<maven.compiler.release>21</maven.compiler.release>"));
+        // KIE / jBPM / Jackson dogrudan bagimlilik olarak yok: hepsi parent'tan
+        assertFalse(kjar.contains("<groupId>org.kie</groupId>"), kjar);
+        assertFalse(svc.contains("<groupId>org.kie</groupId>"), svc);
+        assertFalse(svc.contains("spring-boot-starter"));
+        // AvrasyaContainer @JsonCreator/@JsonValue kullanir: kjar-parent saglamasa da derlensin diye yalnizca
+        // jackson-annotations (provided) eklenir; jackson-databind gerekmez (Surec onu yansima ile kullanir)
+        assertTrue(kjar.contains("<artifactId>jackson-annotations</artifactId><version>2.15.0</version><scope>provided</scope>"), kjar);
+        assertFalse(kjar.contains("jackson-databind"), kjar);
+        String pkg = "com/garantibbva/processarchitecture/ebrbasictest";
+        String surec = r.files.get("ebr-basic-test-kjar/src/main/java/" + pkg + "/surec/Surec.java");
+        assertFalse(surec.contains("import com.fasterxml"), surec);
+        o.kjarJacksonVersion = "";
+        assertFalse(convert("EBR_BASIC_TEST.avrasya.xml", o).files.get("ebr-basic-test-kjar/pom.xml").contains("jackson"));
+        o.kjarJacksonVersion = "2.15.0";
+        // ek ark-bpm bagimliligi verilirse eklenir
+        o.serviceDependencies = "ark-bpm-springboot-app, x.y:ark-bpm-springboot-common";
+        String svc2 = convert("EBR_BASIC_TEST.avrasya.xml", o).files.get("ebr-basic-test-service/pom.xml");
+        assertTrue(svc2.contains("<artifactId>ark-bpm-springboot-app</artifactId>") && svc2.contains("<groupId>x.y</groupId>"));
+        assertFalse(kjar.contains("<kie.version>") || svc.contains("<kie.version>"), "KIE surumu dogrudan verilmemeli");
+        assertFalse(svc.contains("kie-server-spring-boot-starter"), "KIE'ye dogrudan bagimlilik olmamali");
+        xml(kjar);
+        xml(svc);
+    }
+
+    @Test
+    void arkModeGeneratesNoKieCodeAndUsesArkHandler() throws Exception {
+        ConversionResult r = convert("IH_DAB_TANZIM_FC.avrasya.xml", new ConverterOptions());
+        for (Map.Entry<String, String> e : r.files.entrySet()) {
+            if (e.getKey().endsWith(".java")) {
+                assertFalse(e.getValue().contains("org.kie") || e.getValue().contains("org.jbpm"), "KIE kodu: " + e.getKey());
+            }
+            assertFalse(e.getKey().contains("/handler/") || e.getKey().contains("Controller") || e.getKey().contains("spring.factories"),
+                    "ark modunda uretilmemeli: " + e.getKey());
+            assertFalse(e.getValue().contains("@@"), "cozulmemis yer tutucu: " + e.getKey());
+            if (e.getKey().endsWith(".xml") || e.getKey().endsWith(".bpmn")) {
+                xml(e.getValue());
+            }
+        }
+        String dd = r.files.entrySet().stream().filter(e -> e.getKey().endsWith("kie-deployment-descriptor.xml")).findFirst().orElseThrow().getValue();
+        assertTrue(dd.contains("<identifier>new com.garanti.ark.process.kie.workitemhandler.GrpcWorkitemhandler(classLoader)</identifier>"), dd);
+        assertTrue(dd.contains("<name>grpc</name>"));
+        assertFalse(r.files.keySet().stream().anyMatch(k -> k.endsWith(".wid")), "wid ark-bpm'den gelir");
+        assertTrue(r.warnings.stream().anyMatch(w -> w.contains("servis eslemesi eksik")), "eksik esleme uyarisi");
+        assertTrue(r.files.get(Converter.SERVICE_MAPPING).contains("116093.endpoint=avrasya"));
+
+        // eslesme dosyasi + async handler + ozel parametre adlari
+        Path map = Files.createTempFile("esleme", ".properties");
+        Files.writeString(map, "269812.endpoint=ebr-servis\n269812.service-class=com.x.EbrGrpc\n269812.method=durum\n"
+                + "269812.request-class=com.x.Req\n269812.response-class=com.x.Res\n");
+        ConverterOptions g = new ConverterOptions();
+        g.applyHandlerPreset("GRPC_ASYNC");
+        g.programMappingFile = map.toString();
+        g.serviceParamNames = "ENDPOINT_NAME=Endpoint,CONTENT_DATA=Content";
+        g.serviceExtraParams = "AutoComplete=true";
+        g.serviceHandlerExpr = "";
+        ConversionResult r2 = convert("EBR_BASIC_TEST.avrasya.xml", g);
+        String b = r2.files.entrySet().stream().filter(e -> e.getKey().endsWith("EBR_BASIC_TEST.bpmn")).findFirst().orElseThrow().getValue();
+        assertBpmnConsistent("grpc", b);
+        assertTrue(b.contains("drools:taskName=\"asyncGrpc\""));
+        assertTrue(b.contains("name=\"Endpoint\"") && b.contains("<![CDATA[ebr-servis]]>") && b.contains("<![CDATA[com.x.EbrGrpc]]>"));
+        assertTrue(b.contains("name=\"Content\"") && b.contains("name=\"Result\"") && b.contains("name=\"StatusMsg\""));
+        assertTrue(b.contains("name=\"AutoComplete\""));
+        assertTrue(b.contains("onExit-script") && b.contains("Surec.sonucuYaz") && b.contains("Surec.servisHatasi"));
+        String dd2 = r2.files.entrySet().stream().filter(e -> e.getKey().endsWith("kie-deployment-descriptor.xml")).findFirst().orElseThrow().getValue();
+        assertTrue(dd2.contains("<work-item-handlers/>"));
+        assertTrue(r2.warnings.stream().anyMatch(w -> w.contains("mvel ifadesi bos")));
+        assertTrue(r2.files.get(Converter.SERVICE_MAPPING).contains("269812.method=durum"));
+    }
+
+    @Test
+    void businessDescriptionIsGenerated() throws Exception {
+        ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", new ConverterOptions());
+        String is = r.files.get(Converter.BUSINESS_DOCUMENTATION);
+        assertNotNull(is);
+        for (String s : new String[] {"# EBR_BASIC_TEST - Is Aciklamasi", "## Surec ne yapar?", "## Adim adim akis",
+                "Surec 2 adimdan olusur (2 otomatik sistem islemi)",
+                "Referans sistemine processin yarat", "program 54866", "`WQ_585` kuyrugu",
+                "Basari kosulu: `status_code` = '0'", "**WebClient** adimina gecilir", "## Hata durumlari"}) {
+            assertTrue(is.contains(s), "is aciklamasinda yok: " + s + "\n" + is);
+        }
+        String readme = r.files.get(Converter.DOCUMENTATION);
+        assertTrue(readme.contains("## Is aciklamasi") && readme.contains("### Surec ne yapar?"), readme);
+        // ana BPMN surecinin dokumantasyonu is ozetini tasir
+        assertTrue(r.files.values().stream().anyMatch(v -> v.contains("<bpmn2:documentation><![CDATA[Surec 2 adimdan olusur")));
+
+        // IH_DAB: surec aciklamasi, kosullar, dinamik kuyruk, alt surecler
+        String ih = convert("IH_DAB_TANZIM_FC.avrasya.xml", new ConverterOptions()).files.get(Converter.BUSINESS_DOCUMENTATION);
+        for (String s : new String[] {"IBKBG Fircosoft S","### Alt surec: ENCLAVE",
+                "### Alt surec: Fircosoft", "`qKuyrukAdi` dolu", "`rework` = 'N'", "`RefBranchNum` (`job_req_unit_num`)",
+                "is verisindeki `qKuyrukAdi` alaninda yazan kuyruk kullanicilari", "`approval_code` = 'G'"}) {
+            assertTrue(ih.contains(s), "is aciklamasinda yok: " + s + "\n" + ih);
+        }
+    }
+
+    @Test
+    void conditionsAreHumanized() {
+        assertEquals("`return_code` = '00'", BusinessDocs.humanize("(\"<%sExport_sALL/sExport_sWIP/return_code%>\"=\"00\")"));
+        assertEquals("`q` dolu ve `r` 'N' degil",
+                BusinessDocs.humanize("(\"<%a/q%>\"!=\"\") AND (\"<%a/r%>\"<>\"N\")"));
+        assertEquals("her zaman", BusinessDocs.humanize("TRUE"));
+    }
+
+    @Test
+    void projectDocumentationIsGenerated() throws Exception {
+        ConversionResult r = convert("IH_DAB_TANZIM_FC.avrasya.xml", new ConverterOptions());
+        String doc = r.files.get(Converter.DOCUMENTATION);
+        assertNotNull(doc);
+        for (String s : new String[] {"# IH_DAB_TANZIM_FC", "## Proje yapisi", "## Maven ve ark-bpm baglantisi",
+                "com.garantibbva.processarchitecture.springboot:kjar-parent:2.12.0-alpha.12",
+                "com.garantibbva.processarchitecture.springboot:ark-bpm-starter-parent:2.12.0-alpha.12",
+                "### ENCLAVE", "### Fircosoft", "IH_DAB_TANZIM_FC.FIRCOSOFT.bpmn", "| 116093 |", "WQ_587",
+                "Surec kimligi | `IH_DAB_TANZIM_FC`", "\"sExport_sWID\":{\"job_req_unit_num\":\"D1\"", "Java | 21",
+                "KIE / jBPM'e dogrudan hicbir bagimlilik", "GrpcWorkitemhandler(classLoader)", "| 116093 |", "**eksik**",
+                "servis-eslemesi.properties"}) {
+            assertTrue(doc.contains(s), "dokumanda yok: " + s);
+        }
+        assertTrue(r.files.get("CONVERSION_REPORT.md") != null);
+    }
+
+    @Test
+    void directKieModeUsesKieVersion() throws Exception {
+        ConverterOptions o = new ConverterOptions();
+        o.useArkBpm = false;
+        ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", o);
+        assertTrue(r.files.get("ebr-basic-test-kjar/pom.xml").contains("<kie.version>7.74.1.Final</kie.version>"));
+        assertFalse(r.files.get("ebr-basic-test-kjar/pom.xml").contains("<parent>"));
+    }
+
+    @Test
+    void customCoordinatesAndPackage() throws Exception {
+        ConverterOptions o = new ConverterOptions();
+        o.groupId = "tr.com.test";
+        o.artifactId = "my-proc";
+        o.basePackage = "tr.com.test.myproc";
+        ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", o);
+        assertTrue(r.files.containsKey("my-proc-kjar/src/main/java/tr/com/test/myproc/model/AvrasyaContainer.java"));
+        assertTrue(r.files.get("my-proc-kjar/pom.xml").contains("<groupId>tr.com.test</groupId>"));
+    }
+
+    @Test
+    void writeToDiskStaysInsideOutputDir(@TempDir Path dir) throws Exception {
+        ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", new ConverterOptions());
+        Path root = r.writeTo(dir);
+        assertTrue(Files.isRegularFile(root.resolve("pom.xml")));
+        assertTrue(Files.isRegularFile(root.resolve("ebr-basic-test-kjar/pom.xml")));
+        assertTrue(root.startsWith(dir));
+    }
+
+    @Test
+    void settingsRoundTrip(@TempDir Path dir) throws Exception {
+        ConverterOptions o = new ConverterOptions();
+        o.groupId = "x.y";
+        o.serviceDependencies = "a,b";
+        o.useArkBpm = false;
+        Path f = dir.resolve("s.properties");
+        try (var out = Files.newOutputStream(f)) {
+            o.save(out);
+        }
+        ConverterOptions l = ConverterOptions.load(f);
+        assertEquals("x.y", l.groupId);
+        assertEquals("a,b", l.serviceDependencies);
+        assertFalse(l.useArkBpm);
+    }
+}
