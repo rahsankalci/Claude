@@ -138,7 +138,14 @@ public final class Converter {
             // Servis cagrisi, surec motoru ve REST uclari ark-bpm-springboot'tan gelir: KIE kodu uretilmez.
             res.files.put(svc + "src/main/java/" + pkgPath + "/service/" + className + "Application.java",
                     Templates.render("Application-ark.java.tpl", v));
-            res.files.put(svc + "src/main/resources/application.properties", Templates.render("application-ark.properties.tpl", v));
+            // application.properties / application.yaml uretilmez: ark-bpm jar'indaki ayni adli dosyalari golgeler.
+            v.put("appName", opt.applicationName.isBlank() ? artifactId : opt.applicationName.trim());
+            v.put("grpcEndpoints", grpcEndpoints(gen, opt));
+            v.put("userGroups", userGroups(p, opt));
+            res.files.put(svc + "src/main/resources/application-default.yaml", Templates.render("application-default.yaml.tpl", v));
+            res.files.put(svc + "src/main/resources/application-local.yaml", localYaml(opt, v, res.warnings));
+            res.files.put("vm.options", "-Dspring.profiles.active=local\n");
+            res.files.put(".run/" + className + "Application.run.xml", Templates.render("run-config.xml.tpl", v));
             res.files.put(SERVICE_MAPPING, gen.serviceMapping().render(gen.programIds(), gen.programNames()));
             if (handlerExpr.isEmpty()) {
                 res.warnings.add("Handler mvel ifadesi bos: '" + opt.effectiveTaskName() + "' handler'inin ark-bpm tarafindan kaydedildigini dogrulayin.");
@@ -163,7 +170,7 @@ public final class Converter {
         res.files.put("pom.xml", PomWriter.aggregator(opt, artifactId, p.name));
         res.files.put(kjar + "pom.xml", PomWriter.kjar(opt, artifactId, p.name));
         res.files.put(svc + "pom.xml", PomWriter.service(opt, artifactId, p.name));
-        res.files.put(".gitignore", "target/\n*.iml\n.idea/\n");
+        res.files.put(".gitignore", "target/\n*.iml\n.idea/\ntransaction-logs/\nObjectStore/\n");
 
         res.info.add(p.name + ": " + processes.size() + " BPMN, " + gen.serviceTasks() + " otomatik (servis) aktivite, "
                 + gen.humanTasks() + " insan gorevi, " + gen.programIds().size() + " ProgramID");
@@ -242,6 +249,88 @@ public final class Converter {
             }
         }
         return res;
+    }
+
+    /** ark.bpm.grpc altinda her servis (endpoint) adi icin yerel baglanti ayari. */
+    static String grpcEndpoints(BpmnGenerator gen, ConverterOptions o) {
+        java.util.Set<String> eps = new java.util.TreeSet<>();
+        for (String id : gen.programIds()) {
+            String ep = gen.serviceMapping().get(id, "endpoint");
+            if (!ep.isEmpty()) {
+                eps.add(ep);
+            }
+        }
+        if (eps.isEmpty()) {
+            return "      {}";
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("      # Servis adresleri (host / port) ortama gore duzenlenmeli\n");
+        for (String ep : eps) {
+            sb.append("      ").append(yamlKey(ep)).append(":\n")
+                    .append("        host: ").append(o.grpcHost.trim()).append('\n')
+                    .append("        port: ").append(o.grpcPort.trim()).append('\n')
+                    .append("        secure: ").append(o.grpcSecure).append('\n');
+        }
+        return sb.toString().replaceAll("\n$", "");
+    }
+
+    /** Yerel kullanicilara: surecin kuyruk gruplari + ark-bpm gorev yetkileri. */
+    static String userGroups(AvrasyaProcess p, ConverterOptions o) {
+        java.util.Set<String> groups = new java.util.LinkedHashSet<>();
+        collectQueues(p.root, o, groups);
+        for (String r : o.localUserRights.split(",")) {
+            if (!r.isBlank()) {
+                groups.add(r.trim());
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String u : o.localUsers.split(",")) {
+            if (!u.isBlank()) {
+                sb.append("        ").append(yamlKey(u.trim())).append(": ").append(String.join(", ", groups)).append('\n');
+            }
+        }
+        return sb.length() == 0 ? "        {}" : sb.toString().replaceAll("\n$", "");
+    }
+
+    private static void collectQueues(AvrasyaProcess.Scope s, ConverterOptions o, java.util.Set<String> out) {
+        for (AvrasyaProcess.Act a : s.acts) {
+            if (a.block != null) {
+                collectQueues(a.block, o, out);
+            } else if (!a.isStart() && !a.isEnd()) {
+                if ("S".equalsIgnoreCase(a.wqOption) && !a.wqId.isBlank()) {
+                    out.add("WQ_" + a.wqId.trim());
+                } else if (!"C".equalsIgnoreCase(a.wqOption)) {
+                    out.add(a.isManual() ? o.defaultGroup : o.errorGroup);
+                }
+            }
+        }
+    }
+
+    private static String yamlKey(String k) {
+        return k.matches("[A-Za-z0-9_-]+") ? k : "\"[" + k.replace("\"", "") + "]\"";
+    }
+
+    /** application-local.yaml: ayarlardaki sablon dosyasi verildiyse o, yoksa yerlesik sablon. */
+    private static String localYaml(ConverterOptions o, Map<String, String> v, List<String> warnings) {
+        String f = o.localYamlFile == null ? "" : o.localYamlFile.trim();
+        if (f.isEmpty()) {
+            return Templates.render("application-local.yaml.tpl", v);
+        }
+        String text;
+        try {
+            text = java.nio.file.Files.readString(java.nio.file.Paths.get(f), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException | RuntimeException e) {
+            warnings.add("Yerel YAML sablonu okunamadi (" + f + "): " + e.getMessage() + " - yerlesik sablon kullanildi.");
+            return Templates.render("application-local.yaml.tpl", v);
+        }
+        if (!java.util.regex.Pattern.compile("(?m)^spring:").matcher(text).find()) {
+            // ark-bpm'in yerel H2 adresi ${spring.application.name} ister
+            text = "spring:\n  application:\n    name: " + v.get("appName") + "\n\n" + text;
+        } else if (!java.util.regex.Pattern.compile("(?m)^  application:\\s*$\\n\\s+name:").matcher(text).find()) {
+            warnings.add("Yerel YAML sablonunda 'spring.application.name' yok gibi: ark-bpm yerel H2 adresi icin gereklidir "
+                    + "(spring: / application: / name: " + v.get("appName") + ").");
+        }
+        return text;
     }
 
     private static String workItemHandlers(String name, String handlerExpr, BpmnGenerator gen) {

@@ -73,6 +73,13 @@ public final class ConverterApp extends JFrame {
     private final JTextField paramNames = new JTextField();
     private final JTextField extraParams = new JTextField();
     private final JTextField successStatuses = new JTextField();
+    private final JTextField appName = new JTextField();
+    private final JTextField localUsers = new JTextField();
+    private final JTextField localRights = new JTextField();
+    private final JTextField grpcHost = new JTextField();
+    private final JTextField grpcPort = new JTextField();
+    private final JTextField grpcSecure = new JTextField();
+    private final JTextField localYaml = new JTextField();
     private final JTextArea log = new JTextArea();
     private final DefaultListModel<String> fileModel = new DefaultListModel<>();
     private final JList<String> fileList = new JList<>(fileModel);
@@ -127,6 +134,22 @@ public final class ConverterApp extends JFrame {
         handlerWrap.add(handlerTop, BorderLayout.NORTH);
         handlerWrap.add(handler, BorderLayout.CENTER);
         settings.addTab("Servis handler", handlerWrap);
+        JPanel local = form(new String[] {"spring.application.name (bos: artifactId)", "yerel kullanicilar (virgullu)",
+                        "yerel kullanici yetkileri (virgullu)", "gRPC host", "gRPC port", "gRPC secure (true/false)",
+                        "application-local.yaml sablonu (bos: yerlesik)"},
+                appName, localUsers, localRights, grpcHost, grpcPort, grpcSecure, localYaml);
+        JPanel localTop = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
+        localTop.add(new JLabel("'local' profili: H2, Kafka kapali (vm.options + IntelliJ .run ayari uretilir)"));
+        localTop.add(button("YAML sablonu sec...", e -> {
+            JFileChooser fc = new JFileChooser();
+            if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+                localYaml.setText(fc.getSelectedFile().getAbsolutePath());
+            }
+        }));
+        JPanel localWrap = new JPanel(new BorderLayout());
+        localWrap.add(localTop, BorderLayout.NORTH);
+        localWrap.add(local, BorderLayout.CENTER);
+        settings.addTab("Yerel calistirma", localWrap);
 
         JPanel actions = new JPanel();
         convertBtn.setFont(convertBtn.getFont().deriveFont(Font.BOLD));
@@ -253,10 +276,21 @@ public final class ConverterApp extends JFrame {
         paramNames.setText(o.serviceParamNames);
         extraParams.setText(o.serviceExtraParams);
         successStatuses.setText(o.successStatuses);
+        appName.setText(o.applicationName);
+        localUsers.setText(o.localUsers);
+        localRights.setText(o.localUserRights);
+        grpcHost.setText(o.grpcHost);
+        grpcPort.setText(o.grpcPort);
+        grpcSecure.setText(String.valueOf(o.grpcSecure));
+        localYaml.setText(o.localYamlFile);
+        loaded = o;
     }
 
+    /** Ayar dosyasindan okunan (arayuzde alani olmayan ayarlar korunur). */
+    private ConverterOptions loaded = new ConverterOptions();
+
     private ConverterOptions options() {
-        ConverterOptions o = new ConverterOptions();
+        ConverterOptions o = loaded.copy();
         o.groupId = groupId.getText().trim();
         o.artifactId = artifactId.getText().trim();
         o.version = version.getText().trim();
@@ -283,6 +317,13 @@ public final class ConverterApp extends JFrame {
         o.serviceParamNames = paramNames.getText().trim();
         o.serviceExtraParams = extraParams.getText().trim();
         o.successStatuses = successStatuses.getText().trim();
+        o.applicationName = appName.getText().trim();
+        o.localUsers = localUsers.getText().trim();
+        o.localUserRights = localRights.getText().trim();
+        o.grpcHost = grpcHost.getText().trim();
+        o.grpcPort = grpcPort.getText().trim();
+        o.grpcSecure = !"false".equalsIgnoreCase(grpcSecure.getText().trim());
+        o.localYamlFile = localYaml.getText().trim();
         return o;
     }
 

@@ -253,6 +253,63 @@ class ConverterTest {
     }
 
     @Test
+    void arkModeGeneratesLocalRunSetup(@TempDir Path dir) throws Exception {
+        ConversionResult r = convert("IH_DAB_TANZIM_FC.avrasya.xml", new ConverterOptions());
+        String res = "ih-dab-tanzim-fc-service/src/main/resources/";
+        // jar'daki application.properties'i golgelememesi icin yalnizca profil dosyalari
+        assertFalse(r.files.containsKey(res + "application.properties"));
+        assertFalse(r.files.containsKey(res + "application.yaml"));
+        String def = r.files.get(res + "application-default.yaml");
+        String local = r.files.get(res + "application-local.yaml");
+        assertNotNull(def);
+        assertNotNull(local);
+        // ark-bpm yerel H2 adresi ${spring.application.name} ister
+        for (String y : new String[] {def, local}) {
+            assertTrue(y.contains("spring:\n  application:\n") && y.contains("    name: ih-dab-tanzim-fc\n"), y);
+            assertTrue(y.contains("      avrasya:\n        host: localhost\n        port: 443\n        secure: true"), y);
+            assertFalse(y.contains("@@") || y.contains("\t"), y);
+        }
+        for (String s : new String[] {"authorization:\n      enabled: false", "user-groups:\n        local-user: WQ_585, WQ_587",
+                "BPMA-TASK-CLAIM", "kafka:\n      enabled: false\n      bootstrap-servers: localhost:9093",
+                "bootstrap-servers: ${ark.bpm.kafka.bootstrap-servers}", "thrownSignal: UQActivityOperations",
+                "incoming-topics: UQActivityOperations"}) {
+            assertTrue(local.contains(s), "application-local.yaml'da yok: " + s + "\n" + local);
+        }
+        assertEquals("-Dspring.profiles.active=local\n", r.files.get("vm.options"));
+        String run = r.files.get(".run/IhDabTanzimFcApplication.run.xml");
+        xml(run);
+        assertTrue(run.contains("<option name=\"ACTIVE_PROFILES\" value=\"local\" />")
+                && run.contains("value=\"com.garantibbva.processarchitecture.ihdabtanzimfc.service.IhDabTanzimFcApplication\"")
+                && run.contains("<module name=\"ih-dab-tanzim-fc-service\" />"), run);
+        assertTrue(r.files.get(".gitignore").contains("transaction-logs/"));
+        assertTrue(r.files.get(Converter.DOCUMENTATION).contains("-Dspring.profiles.active=local"));
+
+        // ayarlar: uygulama adi, kullanicilar, gRPC
+        ConverterOptions o = new ConverterOptions();
+        o.applicationName = "ih-dab";
+        o.localUsers = "ali, veli";
+        o.grpcHost = "grpc.test";
+        o.grpcPort = "8443";
+        String l2 = convert("IH_DAB_TANZIM_FC.avrasya.xml", o).files.get(res + "application-local.yaml");
+        assertTrue(l2.contains("    name: ih-dab\n") && l2.contains("        ali: WQ_585") && l2.contains("        veli: WQ_585")
+                && l2.contains("host: grpc.test") && l2.contains("port: 8443"), l2);
+
+        // kullanicinin kendi application-local.yaml sablonu: aynen kopyalanir, uygulama adi yoksa eklenir
+        Path tpl = dir.resolve("local.yaml");
+        Files.writeString(tpl, "ark:\n  bpm:\n    authorization:\n      enabled: false\n");
+        o.localYamlFile = tpl.toString();
+        String l3 = convert("IH_DAB_TANZIM_FC.avrasya.xml", o).files.get(res + "application-local.yaml");
+        assertEquals("spring:\n  application:\n    name: ih-dab\n\nark:\n  bpm:\n    authorization:\n      enabled: false\n", l3);
+        Files.writeString(tpl, "spring:\n  application:\n    name: x\nark: {}\n");
+        assertEquals("spring:\n  application:\n    name: x\nark: {}\n",
+                convert("IH_DAB_TANZIM_FC.avrasya.xml", o).files.get(res + "application-local.yaml"));
+        o.localYamlFile = dir.resolve("yok.yaml").toString();
+        ConversionResult r4 = convert("IH_DAB_TANZIM_FC.avrasya.xml", o);
+        assertTrue(r4.files.get(res + "application-local.yaml").contains("UQActivityOperations"));
+        assertTrue(r4.warnings.stream().anyMatch(w -> w.contains("Yerel YAML sablonu okunamadi")));
+    }
+
+    @Test
     void businessDescriptionIsGenerated() throws Exception {
         ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", new ConverterOptions());
         String is = r.files.get(Converter.BUSINESS_DOCUMENTATION);
@@ -345,5 +402,18 @@ class ConverterTest {
         assertEquals("x.y", l.groupId);
         assertEquals("a,b", l.serviceDependencies);
         assertFalse(l.useArkBpm);
+        // yeni ayarlar da kaydedilip okunur; copy() hepsini tasir
+        o.applicationName = "app";
+        o.localUsers = "u1";
+        o.grpcSecure = false;
+        o.localYamlFile = "/x.yaml";
+        try (var out = Files.newOutputStream(f)) {
+            o.save(out);
+        }
+        ConverterOptions l2 = ConverterOptions.load(f).copy();
+        assertEquals("app", l2.applicationName);
+        assertEquals("u1", l2.localUsers);
+        assertFalse(l2.grpcSecure);
+        assertEquals("/x.yaml", l2.localYamlFile);
     }
 }

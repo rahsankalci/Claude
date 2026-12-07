@@ -53,6 +53,22 @@ public final class ConverterOptions {
      */
     public boolean gitCommitIdLenient = true;
 
+    // ---- yerel calistirma (ark modu, 'local' profili)
+    /** spring.application.name; bos ise artifactId. ark-bpm yerel H2 adresi bu adi kullanir. */
+    public String applicationName = "";
+    /** application-local.yaml'da yetki verilen yerel kullanicilar (virgulle). */
+    public String localUsers = "local-user";
+    /** Yerel kullanicilara surecin kuyruk gruplarina ek verilen ark-bpm gorev yetkileri (virgulle). */
+    public String localUserRights = DEFAULT_LOCAL_RIGHTS;
+    public static final String DEFAULT_LOCAL_RIGHTS = "BPMA-TASK-CLAIM,BPMA-TASK-RELEASE,BPMA-TASK-CANCEL,BPMA-TASK-FORWARD,"
+            + "BPMA-TASK-START,BPMA-TASK-COMPLETE,BPMA-TASK-STOP,BPMA-TASK-SUSPEND,BPMA-TASK-RESUME,BPMA-TASK-FAIL";
+    /** ark.bpm.grpc.<endpoint> baglanti ayarlari (her iki profil). */
+    public String grpcHost = "localhost";
+    public String grpcPort = "443";
+    public boolean grpcSecure = true;
+    /** Verilirse application-local.yaml bu dosyadan kopyalanir (orn. calisan bir projenin application-local.yaml'i). */
+    public String localYamlFile = "";
+
     // ---- servis cagrisi: ark-bpm work item handler'lari (com.garanti.ark.process.kie.workitemhandler)
     /** GRPC, GRPC_ASYNC ya da REST: hazir ayar (arayuzde secilir; ad ve mvel ifadesini doldurur). */
     public String serviceHandler = "GRPC";
@@ -137,6 +153,13 @@ public final class ConverterOptions {
         p.setProperty("kjarDependencies", kjarDependencies);
         p.setProperty("kjarJacksonVersion", kjarJacksonVersion);
         p.setProperty("gitCommitIdLenient", String.valueOf(gitCommitIdLenient));
+        p.setProperty("applicationName", applicationName);
+        p.setProperty("localUsers", localUsers);
+        p.setProperty("localUserRights", localUserRights);
+        p.setProperty("grpcHost", grpcHost);
+        p.setProperty("grpcPort", grpcPort);
+        p.setProperty("grpcSecure", String.valueOf(grpcSecure));
+        p.setProperty("localYamlFile", localYamlFile);
         p.setProperty("serviceHandler", serviceHandler);
         p.setProperty("serviceTaskName", serviceTaskName);
         p.setProperty("serviceHandlerExpr", serviceHandlerExpr);
@@ -183,6 +206,13 @@ public final class ConverterOptions {
         o.kjarDependencies = p.getProperty("kjarDependencies", o.kjarDependencies);
         o.kjarJacksonVersion = p.getProperty("kjarJacksonVersion", o.kjarJacksonVersion);
         o.gitCommitIdLenient = Boolean.parseBoolean(p.getProperty("gitCommitIdLenient", String.valueOf(o.gitCommitIdLenient)));
+        o.applicationName = p.getProperty("applicationName", o.applicationName);
+        o.localUsers = p.getProperty("localUsers", o.localUsers);
+        o.localUserRights = p.getProperty("localUserRights", o.localUserRights);
+        o.grpcHost = p.getProperty("grpcHost", o.grpcHost);
+        o.grpcPort = p.getProperty("grpcPort", o.grpcPort);
+        o.grpcSecure = Boolean.parseBoolean(p.getProperty("grpcSecure", String.valueOf(o.grpcSecure)));
+        o.localYamlFile = p.getProperty("localYamlFile", o.localYamlFile);
         o.serviceHandler = p.getProperty("serviceHandler", o.serviceHandler);
         o.serviceTaskName = p.getProperty("serviceTaskName", o.serviceTaskName);
         o.serviceHandlerExpr = p.getProperty("serviceHandlerExpr", o.serviceHandlerExpr);
@@ -209,6 +239,8 @@ public final class ConverterOptions {
         o.kjarParentGroupId = kjarParentGroupId; o.kjarParentArtifactId = kjarParentArtifactId; o.kjarParentVersion = kjarParentVersion;
         o.serviceParentGroupId = serviceParentGroupId; o.serviceParentArtifactId = serviceParentArtifactId; o.serviceParentVersion = serviceParentVersion;
         o.serviceDependencies = serviceDependencies; o.kjarDependencies = kjarDependencies; o.kjarJacksonVersion = kjarJacksonVersion; o.gitCommitIdLenient = gitCommitIdLenient;
+        o.applicationName = applicationName; o.localUsers = localUsers; o.localUserRights = localUserRights;
+        o.grpcHost = grpcHost; o.grpcPort = grpcPort; o.grpcSecure = grpcSecure; o.localYamlFile = localYamlFile;
         o.serviceHandler = serviceHandler; o.serviceTaskName = serviceTaskName; o.serviceHandlerExpr = serviceHandlerExpr; o.serviceParamNames = serviceParamNames; o.serviceExtraParams = serviceExtraParams; o.successStatuses = successStatuses; o.programMappingFile = programMappingFile; o.defaultEndpoint = defaultEndpoint; o.defaultGrpcServiceClass = defaultGrpcServiceClass; o.defaultMethod = defaultMethod; o.defaultRequestClass = defaultRequestClass; o.defaultResponseClass = defaultResponseClass;
         o.kieVersion = kieVersion; o.defaultGroup = defaultGroup; o.errorGroup = errorGroup; o.javaRelease = javaRelease;
         return o;

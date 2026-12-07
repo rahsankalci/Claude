@@ -41,8 +41,26 @@ IntelliJ eklentisi (ağı açık bir makinede): `cd converter-intellij && ./grad
     src/main/java/<paket>/         model/AvrasyaContainer, surec/Surec        (KIE import'u yok)
   <artifactId>-service/            parent: ark-bpm-starter-parent
     src/main/java/<paket>/service/ <Süreç>Application                        (yalnızca Spring Boot)
-    src/main/resources/            application.properties
+    src/main/resources/            application-default.yaml (sunucu), application-local.yaml (H2, Kafka kapalı)
+  vm.options                       -Dspring.profiles.active=local
+  .run/<Süreç>Application.run.xml  IntelliJ Run / Debug ayarı (local profil)
 ```
+
+### Yerelde çalıştırma / debug (H2)
+ark-bpm-springboot-app, yerel veritabanını `local` profilinde H2 olarak kurar ve adresinde `${spring.application.name}` kullanır
+(`jdbc:h2:.../${spring.application.name}`). Bu yüzden üretilen service:
+
+- **`application.properties` üretmez**: ark-bpm jar'ındaki aynı adlı dosyayı gölgeler (o dosyadaki ayarlar hiç yüklenmez).
+  Yalnızca profil dosyaları vardır: `application-default.yaml` ve `application-local.yaml`.
+- Her iki dosyada `spring.application.name` (varsayılan: artifactId) tanımlıdır.
+- `application-local.yaml`: yetki kapalı + yerel kullanıcı grupları (sürecin `WQ_*` kuyrukları + `BPMA-TASK-*` yetkileri),
+  `ark.bpm.grpc` servis adresleri, Kafka / messaging kapalı.
+- `local` profili `vm.options` ve IntelliJ'in otomatik tanıdığı `.run/<Süreç>Application.run.xml` ile açılır; IntelliJ'de
+  *<Süreç>Application (local)* seçilip Run / Debug edilir. Profil olmadan uygulama sunucu ayarlarıyla (Oracle) açılmaya çalışır.
+
+*Yerel çalıştırma* sekmesinden (ya da ayar dosyasından) değiştirilebilir: `applicationName`, `localUsers`, `localUserRights`,
+`grpcHost` / `grpcPort` / `grpcSecure`, ve `localYamlFile`. Son ayar, çalışan bir projenin `application-local.yaml` dosyasını
+olduğu gibi kopyalar; dosyada `spring:` yoksa `spring.application.name` başa eklenir.
 
 ### İş açıklaması (süreç ne yapıyor?)
 Her dönüşümde `IS_ACIKLAMASI.md` üretilir ve aynı metin README'nin *İş açıklaması* bölümüne, özeti de ana BPMN sürecinin

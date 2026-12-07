@@ -100,7 +100,7 @@ public final class ServiceMapping {
         StringBuilder sb = new StringBuilder();
         sb.append("# ProgramID -> ark-bpm ").append(o.serviceTaskName).append(" handler parametreleri\n")
                 .append("# Doldurup donusturucude 'Servis eslesme dosyasi' olarak verin ve yeniden Convert edin.\n")
-                .append("# endpoint: application.properties'teki servis adi (host/port oradan okunur)\n")
+                .append("# endpoint: servis adi; host/port service application-*.yaml icinde ark.bpm.grpc.<endpoint> altinda\n")
                 .append("# aciklama: programin is aciklamasi (ne yaptigi); IS_ACIKLAMASI.md / README'ye yazilir\n\n");
         for (String id : programIds) {
             sb.append("# ").append(names.getOrDefault(id, "")).append('\n');
