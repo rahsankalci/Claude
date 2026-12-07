@@ -53,7 +53,7 @@ final class Report {
         if (o.useArkBpm) {
             md.append("2. `").append(Converter.SERVICE_MAPPING).append("` dosyasinda her ProgramID icin endpoint, gRPC servis sinifi, metot ve ")
                     .append("request/response siniflarini doldurun; donusturucuye verip yeniden Convert edin. Endpoint host/port bilgilerini ")
-                    .append("service `application.properties` dosyasina ark-bpm anahtarlariyla ekleyin.\n");
+                    .append("service `application-default.yaml` / `application-local.yaml` icindeki `ark.bpm.grpc` altinda duzenleyin.\n");
         } else {
             md.append("2. `").append(res.artifactId).append("-service/src/main/resources/application.properties` icinde ProgramID servis adreslerini girin; ")
                     .append("mainframe'e gidip geri donen programlar icin `.mode=async` yapin.\n");

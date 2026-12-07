@@ -97,7 +97,9 @@ final class Docs {
             md.append("└── ").append(a).append("-service/                 calisma zamani (ark-bpm-starter)\n");
             md.append("    └── src/main/\n");
             md.append("        ├── java/").append(pp).append("/service/").append(c.className).append("Application.java\n");
-            md.append("        └── resources/application.properties\n");
+            md.append("        └── resources/application-default.yaml, application-local.yaml (H2, Kafka kapali)\n");
+            md.append("vm.options                                    -Dspring.profiles.active=local\n");
+            md.append(".run/").append(c.className).append("Application.run.xml   IntelliJ calistirma / debug ayari (local profil)\n");
         } else {
             md.append("│           └── handler/                     AvrasyaServiceWorkItemHandler, AvrasyaServiceConfig\n");
             md.append("└── ").append(a).append("-service/                 calisma zamani (Spring Boot)\n");
@@ -166,7 +168,7 @@ final class Docs {
                 row(md, "Handler", expr);
                 row(md, "Kayit", c.o.serviceHandlerExpr.isBlank() ? "ark-bpm (descriptor'da yok)" : "`kie-deployment-descriptor.xml` (mvel)");
                 md.append("\nHer servis gorevinin parametreleri:\n\n| Yon | Ad | Deger |\n|---|---|---|\n");
-                md.append("| girdi | `").append(c.o.param("ENDPOINT_NAME")).append("` | servis adi; host/port `application.properties`'ten |\n");
+                md.append("| girdi | `").append(c.o.param("ENDPOINT_NAME")).append("` | servis adi; host/port `ark.bpm.grpc.<ad>` (application-*.yaml) |\n");
                 md.append("| girdi | `").append(c.o.param("GRPC_SERVICE_CLASS")).append("`, `").append(c.o.param("METHOD")).append("`, `")
                         .append(c.o.param("REQUEST_CLASS")).append("`, `").append(c.o.param("RESPONSE_CLASS")).append("` | ProgramID eslemesinden |\n");
                 md.append("| girdi | `").append(c.o.param("CONTENT_DATA")).append("` | surec konteyneri (`container`) |\n");
@@ -255,8 +257,16 @@ final class Docs {
 
         // ------------------------------------------------------------------ ayarlar
         if (ark) {
-            md.append("\n## Ayarlar\n\n`").append(a).append("-service/src/main/resources/application.properties` yalnizca bu surece ozel ")
-                    .append("bilgileri tasir. Surec motoru, veritabani, guvenlik ve servis cagri ayarlarinin anahtarlari ark-bpm'dedir.\n\n");
+            String appName = c.o.applicationName.isBlank() ? a : c.o.applicationName.trim();
+            md.append("\n## Ayarlar\n\nSurec motoru, veritabani, guvenlik ve servis cagri ayarlari ark-bpm'dedir; projede yalnizca profil ")
+                    .append("dosyalari vardir (`application.properties` bilerek uretilmez: ark-bpm jar'indaki ayni adli dosyayi golgeler).\n\n");
+            md.append("| Dosya | Profil | Icerik |\n|---|---|---|\n");
+            md.append("| `application-default.yaml` | varsayilan (sunucu, Oracle) | `spring.application.name=").append(appName)
+                    .append("`, `ark.bpm.grpc` servis adresleri |\n");
+            md.append("| `application-local.yaml` | `local` (H2) | `spring.application.name`, yetki kapali + yerel kullanici gruplari, ")
+                    .append("`ark.bpm.grpc`, Kafka / messaging kapali |\n\n");
+            md.append("`spring.application.name` zorunludur: ark-bpm'in yerel H2 adresi (`jdbc:h2:.../${spring.application.name}`) ")
+                    .append("ve log / metrik adlari bu degeri kullanir.\n\n");
             md.append("Donusturucude degistirilebilenler (*ark-bpm baglantisi* sekmesi): handler tipi (REST / gRPC / gRPC async), ")
                     .append("`taskName`, handler mvel ifadesi, handler parametre adlari, basarili Status degerleri, sabit ek parametreler ")
                     .append("ve ProgramID eslesme dosyasi (`").append(Converter.SERVICE_MAPPING).append("`).\n");
@@ -277,7 +287,16 @@ final class Docs {
         // ------------------------------------------------------------------ derleme
         md.append("\n## Derleme ve calistirma\n\n```bash\n");
         md.append("mvn clean install                                   # kjar + service (Java ").append(c.o.javaRelease).append(")\n");
-        md.append("java -jar ").append(a).append("-service/target/").append(a).append("-service-").append(c.o.version).append(".jar\n```\n\n");
+        if (ark) {
+            md.append("# yerel (H2): local profil\n");
+            md.append("java -Dspring.profiles.active=local -jar ").append(a).append("-service/target/").append(a).append("-service-")
+                    .append(c.o.version).append(".jar\n```\n\n");
+            md.append("- **IntelliJ**: `.run/").append(c.className).append("Application.run.xml` hazir calistirma ayaridir ")
+                    .append("(*").append(c.className).append("Application (local)*, Run / Debug). Profil `local`, VM secenegi `vm.options` ile aynidir.\n");
+            md.append("- `local` profili olmadan uygulama sunucu ayarlariyla (Oracle) acilmaya calisir.\n");
+        } else {
+            md.append("java -jar ").append(a).append("-service/target/").append(a).append("-service-").append(c.o.version).append(".jar\n```\n\n");
+        }
         if (ark) {
             md.append("- kjar, ark-bpm tabanli herhangi bir calisma zamanina deploy edilebilir; handler ark-bpm kutuphanesindedir.\n");
             if (c.o.gitCommitIdLenient) {
