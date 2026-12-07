@@ -22,6 +22,7 @@ spring:
     name: @@appName@@
 
 @@kieServer@@
+@@grpcServer@@
 ark:
   bpm:
     grpc:

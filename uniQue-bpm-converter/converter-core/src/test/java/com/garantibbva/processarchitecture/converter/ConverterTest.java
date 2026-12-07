@@ -281,6 +281,8 @@ class ConverterTest {
             for (String k : new String[] {"drools", "dmn", "jbpm", "jbpmui", "casemgmt", "optaplanner", "prometheus", "swagger"}) {
                 assertTrue(y.contains("\n  " + k + ":\n    enabled: "), k + " yok\n" + y);
             }
+            // ark-bpm kendi gRPC saglik servisini kaydeder: starter'inki kapali (yoksa duplicate service implementation)
+            assertTrue(y.contains("\ngrpc:\n  server:\n    health-service-enabled: false\n"), y);
             assertTrue(y.contains("\nkieserver:\n") && y.contains("  classPathContainer: true\n")
                     && y.contains("    - containerId: ih-dab-tanzim-fc\n      alias: ih-dab-tanzim-fc\n"
                             + "      groupId: com.garantibbva.processarchitecture\n      artifactId: ih-dab-tanzim-fc-kjar\n"
@@ -335,9 +337,10 @@ class ConverterTest {
         String l3 = convert("IH_DAB_TANZIM_FC.avrasya.xml", o).files.get(res + "application-local.yaml");
         assertTrue(l3.startsWith("spring:\n  application:\n    name: ih-dab\n\nark:\n  bpm:\n    authorization:\n      enabled: false\n\n"
                 + "# KIE Server"), l3);
+        assertTrue(l3.endsWith("\ngrpc:\n  server:\n    health-service-enabled: false\n"), l3);
         assertTrue(l3.contains("\nkieserver:\n") && l3.contains("    - containerId: ih-dab-tanzim-fc\n"), l3);
-        Files.writeString(tpl, "spring:\n  application:\n    name: x\nark: {}\nkieserver:\n  drools:\n    enabled: true\n");
-        assertEquals("spring:\n  application:\n    name: x\nark: {}\nkieserver:\n  drools:\n    enabled: true\n",
+        Files.writeString(tpl, "spring:\n  application:\n    name: x\nark: {}\nkieserver:\n  drools:\n    enabled: true\ngrpc: {}\n");
+        assertEquals("spring:\n  application:\n    name: x\nark: {}\nkieserver:\n  drools:\n    enabled: true\ngrpc: {}\n",
                 convert("IH_DAB_TANZIM_FC.avrasya.xml", o).files.get(res + "application-local.yaml"));
         o.localYamlFile = dir.resolve("yok.yaml").toString();
         ConversionResult r4 = convert("IH_DAB_TANZIM_FC.avrasya.xml", o);

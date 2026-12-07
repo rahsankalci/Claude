@@ -148,6 +148,7 @@ public final class Converter {
             v.put("grpcEndpoints", grpcEndpoints(gen, opt));
             v.put("userGroups", userGroups(p, opt));
             v.put("kieServer", kieServer(opt, artifactId, v.get("appName")));
+            v.put("grpcServer", GRPC_SERVER);
             res.files.put(svc + "src/main/resources/application-default.yaml", Templates.render("application-default.yaml.tpl", v));
             res.files.put(svc + "src/main/resources/application-local.yaml", localYaml(opt, v, res.warnings));
             res.files.put("vm.options", "-Dspring.profiles.active=local\n");
@@ -308,6 +309,13 @@ public final class Converter {
         return b.toString();
     }
 
+    /**
+     * ark-bpm gRPC sunucusu kendi grpc.health.v1.Health servisini kaydeder; grpc-spring-boot-starter'in
+     * varsayilan saglik servisi de acik kalirsa "Found duplicate service implementation: grpc.health.v1.Health".
+     */
+    static final String GRPC_SERVER = "# gRPC sunucusu: saglik servisi ark-bpm'den gelir (ikincisi \"duplicate service implementation\" hatasi verir)\n"
+            + "grpc:\n  server:\n    health-service-enabled: false\n";
+
     static String kieServer(ConverterOptions o, String artifactId, String appName) {
         String cid = o.containerId.isBlank() ? artifactId : o.containerId.trim();
         return "# KIE Server: surec motoru ve kjar container'i (container id: " + cid + ")\n"
@@ -392,6 +400,9 @@ public final class Converter {
         if (!java.util.regex.Pattern.compile("(?m)^kieserver:").matcher(text).find()) {
             // KIE Server otomatik yapilandirmasi bu anahtarlar olmadan acilmaz; kjar container'i da burada
             text = text + (text.endsWith("\n") ? "" : "\n") + "\n" + v.get("kieServer");
+        }
+        if (!java.util.regex.Pattern.compile("(?m)^grpc:").matcher(text).find()) {
+            text = text + (text.endsWith("\n") ? "" : "\n") + "\n" + GRPC_SERVER;
         }
         return text;
     }
