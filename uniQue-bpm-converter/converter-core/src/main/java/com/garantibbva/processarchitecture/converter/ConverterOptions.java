@@ -70,6 +70,10 @@ public final class ConverterOptions {
     public String localYamlFile = "";
     /** KIE Server container id (surec baslatma URL'lerinde kullanilir); bos ise artifactId. */
     public String containerId = "";
+    /** ark-bpm surec uygulamasi: ana sinifin anotasyonu, arayuzu ve taranacak paketler (virgullu; projenin paketi eklenir). */
+    public String processApplicationClass = "com.garantibbva.processarchitecture.springboot.ProcessApplication";
+    public String baseProcessApplicationClass = "com.garantibbva.processarchitecture.springboot.BaseProcessApplication";
+    public String scanPackages = "com.garantibbva.processarchitecture, com.garantibbva.processarchitecture.springboot";
 
     // ---- servis cagrisi: ark-bpm work item handler'lari (com.garanti.ark.process.kie.workitemhandler)
     /** GRPC, GRPC_ASYNC ya da REST: hazir ayar (arayuzde secilir; ad ve mvel ifadesini doldurur). */
@@ -163,6 +167,9 @@ public final class ConverterOptions {
         p.setProperty("grpcSecure", String.valueOf(grpcSecure));
         p.setProperty("localYamlFile", localYamlFile);
         p.setProperty("containerId", containerId);
+        p.setProperty("processApplicationClass", processApplicationClass);
+        p.setProperty("baseProcessApplicationClass", baseProcessApplicationClass);
+        p.setProperty("scanPackages", scanPackages);
         p.setProperty("serviceHandler", serviceHandler);
         p.setProperty("serviceTaskName", serviceTaskName);
         p.setProperty("serviceHandlerExpr", serviceHandlerExpr);
@@ -217,6 +224,9 @@ public final class ConverterOptions {
         o.grpcSecure = Boolean.parseBoolean(p.getProperty("grpcSecure", String.valueOf(o.grpcSecure)));
         o.localYamlFile = p.getProperty("localYamlFile", o.localYamlFile);
         o.containerId = p.getProperty("containerId", o.containerId);
+        o.processApplicationClass = p.getProperty("processApplicationClass", o.processApplicationClass);
+        o.baseProcessApplicationClass = p.getProperty("baseProcessApplicationClass", o.baseProcessApplicationClass);
+        o.scanPackages = p.getProperty("scanPackages", o.scanPackages);
         o.serviceHandler = p.getProperty("serviceHandler", o.serviceHandler);
         o.serviceTaskName = p.getProperty("serviceTaskName", o.serviceTaskName);
         o.serviceHandlerExpr = p.getProperty("serviceHandlerExpr", o.serviceHandlerExpr);
@@ -245,6 +255,8 @@ public final class ConverterOptions {
         o.serviceDependencies = serviceDependencies; o.kjarDependencies = kjarDependencies; o.kjarJacksonVersion = kjarJacksonVersion; o.gitCommitIdLenient = gitCommitIdLenient;
         o.applicationName = applicationName; o.localUsers = localUsers; o.localUserRights = localUserRights;
         o.grpcHost = grpcHost; o.grpcPort = grpcPort; o.grpcSecure = grpcSecure; o.localYamlFile = localYamlFile; o.containerId = containerId;
+        o.processApplicationClass = processApplicationClass; o.baseProcessApplicationClass = baseProcessApplicationClass;
+        o.scanPackages = scanPackages;
         o.serviceHandler = serviceHandler; o.serviceTaskName = serviceTaskName; o.serviceHandlerExpr = serviceHandlerExpr; o.serviceParamNames = serviceParamNames; o.serviceExtraParams = serviceExtraParams; o.successStatuses = successStatuses; o.programMappingFile = programMappingFile; o.defaultEndpoint = defaultEndpoint; o.defaultGrpcServiceClass = defaultGrpcServiceClass; o.defaultMethod = defaultMethod; o.defaultRequestClass = defaultRequestClass; o.defaultResponseClass = defaultResponseClass;
         o.kieVersion = kieVersion; o.defaultGroup = defaultGroup; o.errorGroup = errorGroup; o.javaRelease = javaRelease;
         return o;

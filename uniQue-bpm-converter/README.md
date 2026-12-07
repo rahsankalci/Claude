@@ -40,7 +40,7 @@ IntelliJ eklentisi (ağı açık bir makinede): `cd converter-intellij && ./grad
     src/main/resources/META-INF/   kmodule.xml, kie-deployment-descriptor.xml (ark-bpm handler kaydı)
     src/main/java/<paket>/         model/AvrasyaContainer, surec/Surec        (KIE import'u yok)
   <artifactId>-service/            parent: ark-bpm-starter-parent
-    src/main/java/<paket>/service/ <Süreç>Application                        (yalnızca Spring Boot)
+    src/main/java/<paket>/service/ <Süreç>Application  (@ProcessApplication + BaseProcessApplication)
     src/main/resources/            application-default.yaml (sunucu), application-local.yaml (H2, Kafka kapalı)
   vm.options                       -Dspring.profiles.active=local
   .run/<Süreç>Application.run.xml  IntelliJ Run / Debug ayarı (local profil)
@@ -58,6 +58,11 @@ ark-bpm-springboot-app, yerel veritabanını `local` profilinde H2 olarak kurar 
 - `local` profili `vm.options` ve IntelliJ'in otomatik tanıdığı `.run/<Süreç>Application.run.xml` ile açılır; IntelliJ'de
   *<Süreç>Application (local)* seçilip Run / Debug edilir. Profil olmadan uygulama sunucu ayarlarıyla (Oracle) açılmaya çalışır.
 
+- **Ana sınıf**: ark-bpm süreç uygulaması olarak üretilir: `@ProcessApplication`, ark paketlerini tarayan `@ComponentScan`
+  (`com.garantibbva.processarchitecture`, `...springboot` + gerekirse projenin paketi), `implements BaseProcessApplication` ve
+  `BaseProcessApplication.run(...)`. `@SpringBootApplication` kullanılırsa ark-bpm güvenliği devreye girmez, açılışta
+  `Found WebSecurityConfigurerAdapter as well as SecurityFilterChain. Please select just one.` hatası alınır.
+  Ayarlar: `processApplicationClass`, `baseProcessApplicationClass`, `scanPackages`.
 - **KIE Server**: her iki YAML'da `kieserver:` bloğu üretilir. KIE Server Spring Boot otomatik yapılandırması
   `kieserver.{drools,dmn,jbpm,jbpmui,casemgmt,optaplanner,prometheus,swagger}.enabled` anahtarlarının hepsini ister; eksikse açılışta
   `ScenarioSimulationKieServerAutoConfiguration ... ${kieserver.dmn.enabled} || ${kieserver.drools.enabled} ... EL1041E` hatası alınır.
