@@ -178,7 +178,11 @@ class ConverterTest {
         // parent'tan gelen git-commit-id plugin'i git deposu / commit yokken build'i kirmasin
         assertTrue(svc.contains("<artifactId>git-commit-id-maven-plugin</artifactId>")
                 && svc.contains("<failOnNoGitDirectory>false</failOnNoGitDirectory>")
-                && svc.contains("<failOnUnableToRetrieveCommitId>false</failOnUnableToRetrieveCommitId>"), svc);
+                && svc.contains("<maven.gitcommitid.skip>true</maven.gitcommitid.skip>")
+                && svc.contains("<exists>${basedir}/../.git/logs/HEAD</exists>")
+                && svc.contains("<maven.gitcommitid.skip>false</maven.gitcommitid.skip>"), svc);
+        // 9.x'te olmayan parametre yazilmaz
+        assertFalse(svc.contains("failOnUnableToRetrieveCommitId"), svc);
         assertFalse(svc.contains("git-commit-id-maven-plugin</artifactId>\n        <version>"), svc);
         o.gitCommitIdLenient = false;
         assertFalse(convert("EBR_BASIC_TEST.avrasya.xml", o).files.get("ebr-basic-test-service/pom.xml").contains("git-commit-id"));
