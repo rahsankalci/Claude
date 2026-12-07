@@ -32,6 +32,7 @@ IntelliJ eklentisi (ağı açık bir makinede): `cd converter-intellij && ./grad
   pom.xml                          (aggregator)
   README.md                        projenin dokümantasyonu: yapı, ark-bpm bağlantısı, süreç akışları, ProgramID'ler,
                                    REST uçları, kuyruk grupları, ayarlar, derleme/çalıştırma
+  IS_ACIKLAMASI.md                 iş açıklaması: süreç ne yapar, adım adım akış, karar noktaları, hata durumları
   CONVERSION_REPORT.md             (aktivite eşlemesi, uyarılar, sonraki adımlar)
   servis-eslemesi.properties       ProgramID -> endpoint / gRPC servis sınıfı / metot / request / response
   <artifactId>-kjar/               parent: ark-bpm kjar-parent   (packaging kjar)
@@ -43,8 +44,18 @@ IntelliJ eklentisi (ağı açık bir makinede): `cd converter-intellij && ./grad
     src/main/resources/            application.properties
 ```
 
+### İş açıklaması (süreç ne yapıyor?)
+Her dönüşümde `IS_ACIKLAMASI.md` üretilir ve aynı metin README'nin *İş açıklaması* bölümüne, özeti de ana BPMN sürecinin
+`documentation` alanına yazılır. Kaynakları: süreç / aktivite `Description` ve `Documentation` alanları, aktivite türü
+(otomatik / kullanıcı görevi / alt süreç), ProgramID, kuyruklar, `EndCondition` ve bağlantı koşulları (okunur Türkçeye çevrilir:
+`("<%.../return_code%>"="00")` → `` `return_code` = '00' ``), veri eşlemeleri ve süreç anahtarları. XML'de açıklaması boş olan
+programlar için `servis-eslemesi.properties` dosyasına `<ProgramID>.aciklama=...` yazılıp yeniden Convert edilebilir.
+
 ### ark-bpm bağlantısı ve Java 21
-Üretilen pom'larda **doğrudan KIE / jBPM / Spring Boot / Jackson bağımlılığı yoktur**; kütüphaneler ve `kie-maven-plugin` parent'lardan gelir:
+Üretilen pom'larda **doğrudan KIE / jBPM / Spring Boot bağımlılığı yoktur**; kütüphaneler ve `kie-maven-plugin` parent'lardan gelir.
+Tek istisna: kjar'daki `AvrasyaContainer` `@JsonCreator` / `@JsonValue` kullandığından kjar pom'una `jackson-annotations`
+(`provided`, varsayılan `2.15.0`, ayar: `kjarJacksonVersion`; boş bırakılırsa eklenmez) yazılır. `Surec` sınıfı Jackson'ı derleme
+zamanında değil, çalışma zamanında yansıma ile kullanır; bu yüzden kjar-parent `jackson-databind` sağlamasa da derlenir.
 
 | Modül | Parent (varsayılan) |
 |---|---|
@@ -83,6 +94,7 @@ Her servis görevine giden parametreler (adlar *parametre adları* alanından ar
 116093.method=...
 116093.request-class=...
 116093.response-class=...
+116093.aciklama=Referans sistemine sürecin yaratıldığına dair açıklama ekler
 ```
 Dosyayı doldurup *Servis eşleşme dosyası* olarak verin (CLI: `--mapping`) ve yeniden Convert edin. Dosyada olmayan
 ProgramID'ler için sekmedeki varsayılanlar kullanılır (`{programId}` yer tutucusu desteklenir); zorunlu değer eksikse uyarı verilir.

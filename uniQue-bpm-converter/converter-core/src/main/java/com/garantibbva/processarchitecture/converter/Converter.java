@@ -31,6 +31,7 @@ public final class Converter {
 
     /** Uretilen projenin dokumantasyonu (proje kokunde). */
     public static final String DOCUMENTATION = "README.md";
+    public static final String BUSINESS_DOCUMENTATION = "IS_ACIKLAMASI.md";
     /** ProgramID -> handler parametreleri (doldurulup donusturucuye geri verilir). */
     public static final String SERVICE_MAPPING = "servis-eslemesi.properties";
 
@@ -179,6 +180,7 @@ public final class Converter {
         dc.className = className;
         dc.keyPaths = keyPaths;
         res.files.put(DOCUMENTATION, Docs.build(dc));
+        res.files.put(BUSINESS_DOCUMENTATION, BusinessDocs.file(p, opt, gen.serviceMapping(), root));
         return res;
     }
 

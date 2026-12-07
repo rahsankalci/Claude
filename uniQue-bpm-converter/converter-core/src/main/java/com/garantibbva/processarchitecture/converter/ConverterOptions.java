@@ -42,6 +42,11 @@ public final class ConverterOptions {
     public String serviceDependencies = "";
     /** kjar'a eklenecek ark-bpm kutuphaneleri (orn. kjar-common). Bos olabilir. */
     public String kjarDependencies = "";
+    /**
+     * ark modunda kjar'a {@code provided} olarak eklenen jackson-annotations surumu (AvrasyaContainer icin).
+     * Bos: eklenmez (kjar-parent saglamali).
+     */
+    public String kjarJacksonVersion = "2.15.0";
 
     // ---- servis cagrisi: ark-bpm work item handler'lari (com.garanti.ark.process.kie.workitemhandler)
     /** GRPC, GRPC_ASYNC ya da REST: hazir ayar (arayuzde secilir; ad ve mvel ifadesini doldurur). */
@@ -125,6 +130,7 @@ public final class ConverterOptions {
         p.setProperty("serviceParentVersion", serviceParentVersion);
         p.setProperty("serviceDependencies", serviceDependencies);
         p.setProperty("kjarDependencies", kjarDependencies);
+        p.setProperty("kjarJacksonVersion", kjarJacksonVersion);
         p.setProperty("serviceHandler", serviceHandler);
         p.setProperty("serviceTaskName", serviceTaskName);
         p.setProperty("serviceHandlerExpr", serviceHandlerExpr);
@@ -169,6 +175,7 @@ public final class ConverterOptions {
         o.serviceParentVersion = p.getProperty("serviceParentVersion", o.serviceParentVersion);
         o.serviceDependencies = p.getProperty("serviceDependencies", o.serviceDependencies);
         o.kjarDependencies = p.getProperty("kjarDependencies", o.kjarDependencies);
+        o.kjarJacksonVersion = p.getProperty("kjarJacksonVersion", o.kjarJacksonVersion);
         o.serviceHandler = p.getProperty("serviceHandler", o.serviceHandler);
         o.serviceTaskName = p.getProperty("serviceTaskName", o.serviceTaskName);
         o.serviceHandlerExpr = p.getProperty("serviceHandlerExpr", o.serviceHandlerExpr);
@@ -194,7 +201,7 @@ public final class ConverterOptions {
         o.useArkBpm = useArkBpm;
         o.kjarParentGroupId = kjarParentGroupId; o.kjarParentArtifactId = kjarParentArtifactId; o.kjarParentVersion = kjarParentVersion;
         o.serviceParentGroupId = serviceParentGroupId; o.serviceParentArtifactId = serviceParentArtifactId; o.serviceParentVersion = serviceParentVersion;
-        o.serviceDependencies = serviceDependencies; o.kjarDependencies = kjarDependencies;
+        o.serviceDependencies = serviceDependencies; o.kjarDependencies = kjarDependencies; o.kjarJacksonVersion = kjarJacksonVersion;
         o.serviceHandler = serviceHandler; o.serviceTaskName = serviceTaskName; o.serviceHandlerExpr = serviceHandlerExpr; o.serviceParamNames = serviceParamNames; o.serviceExtraParams = serviceExtraParams; o.successStatuses = successStatuses; o.programMappingFile = programMappingFile; o.defaultEndpoint = defaultEndpoint; o.defaultGrpcServiceClass = defaultGrpcServiceClass; o.defaultMethod = defaultMethod; o.defaultRequestClass = defaultRequestClass; o.defaultResponseClass = defaultResponseClass;
         o.kieVersion = kieVersion; o.defaultGroup = defaultGroup; o.errorGroup = errorGroup; o.javaRelease = javaRelease;
         return o;

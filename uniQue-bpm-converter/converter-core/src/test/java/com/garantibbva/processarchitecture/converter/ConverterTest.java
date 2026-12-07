@@ -174,7 +174,17 @@ class ConverterTest {
         // KIE / jBPM / Jackson dogrudan bagimlilik olarak yok: hepsi parent'tan
         assertFalse(kjar.contains("<groupId>org.kie</groupId>"), kjar);
         assertFalse(svc.contains("<groupId>org.kie</groupId>"), svc);
-        assertFalse(kjar.contains("jackson") || svc.contains("spring-boot-starter"));
+        assertFalse(svc.contains("spring-boot-starter"));
+        // AvrasyaContainer @JsonCreator/@JsonValue kullanir: kjar-parent saglamasa da derlensin diye yalnizca
+        // jackson-annotations (provided) eklenir; jackson-databind gerekmez (Surec onu yansima ile kullanir)
+        assertTrue(kjar.contains("<artifactId>jackson-annotations</artifactId><version>2.15.0</version><scope>provided</scope>"), kjar);
+        assertFalse(kjar.contains("jackson-databind"), kjar);
+        String pkg = "com/garantibbva/processarchitecture/ebrbasictest";
+        String surec = r.files.get("ebr-basic-test-kjar/src/main/java/" + pkg + "/surec/Surec.java");
+        assertFalse(surec.contains("import com.fasterxml"), surec);
+        o.kjarJacksonVersion = "";
+        assertFalse(convert("EBR_BASIC_TEST.avrasya.xml", o).files.get("ebr-basic-test-kjar/pom.xml").contains("jackson"));
+        o.kjarJacksonVersion = "2.15.0";
         // ek ark-bpm bagimliligi verilirse eklenir
         o.serviceDependencies = "ark-bpm-springboot-app, x.y:ark-bpm-springboot-common";
         String svc2 = convert("EBR_BASIC_TEST.avrasya.xml", o).files.get("ebr-basic-test-service/pom.xml");
@@ -228,6 +238,39 @@ class ConverterTest {
         assertTrue(dd2.contains("<work-item-handlers/>"));
         assertTrue(r2.warnings.stream().anyMatch(w -> w.contains("mvel ifadesi bos")));
         assertTrue(r2.files.get(Converter.SERVICE_MAPPING).contains("269812.method=durum"));
+    }
+
+    @Test
+    void businessDescriptionIsGenerated() throws Exception {
+        ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", new ConverterOptions());
+        String is = r.files.get(Converter.BUSINESS_DOCUMENTATION);
+        assertNotNull(is);
+        for (String s : new String[] {"# EBR_BASIC_TEST - Is Aciklamasi", "## Surec ne yapar?", "## Adim adim akis",
+                "Surec 2 adimdan olusur (2 otomatik sistem islemi)",
+                "Referans sistemine processin yarat", "program 54866", "`WQ_585` kuyrugu",
+                "Basari kosulu: `status_code` = '0'", "**WebClient** adimina gecilir", "## Hata durumlari"}) {
+            assertTrue(is.contains(s), "is aciklamasinda yok: " + s + "\n" + is);
+        }
+        String readme = r.files.get(Converter.DOCUMENTATION);
+        assertTrue(readme.contains("## Is aciklamasi") && readme.contains("### Surec ne yapar?"), readme);
+        // ana BPMN surecinin dokumantasyonu is ozetini tasir
+        assertTrue(r.files.values().stream().anyMatch(v -> v.contains("<bpmn2:documentation><![CDATA[Surec 2 adimdan olusur")));
+
+        // IH_DAB: surec aciklamasi, kosullar, dinamik kuyruk, alt surecler
+        String ih = convert("IH_DAB_TANZIM_FC.avrasya.xml", new ConverterOptions()).files.get(Converter.BUSINESS_DOCUMENTATION);
+        for (String s : new String[] {"IBKBG Fircosoft S","### Alt surec: ENCLAVE",
+                "### Alt surec: Fircosoft", "`qKuyrukAdi` dolu", "`rework` = 'N'", "`RefBranchNum` (`job_req_unit_num`)",
+                "is verisindeki `qKuyrukAdi` alaninda yazan kuyruk kullanicilari", "`approval_code` = 'G'"}) {
+            assertTrue(ih.contains(s), "is aciklamasinda yok: " + s + "\n" + ih);
+        }
+    }
+
+    @Test
+    void conditionsAreHumanized() {
+        assertEquals("`return_code` = '00'", BusinessDocs.humanize("(\"<%sExport_sALL/sExport_sWIP/return_code%>\"=\"00\")"));
+        assertEquals("`q` dolu ve `r` 'N' degil",
+                BusinessDocs.humanize("(\"<%a/q%>\"!=\"\") AND (\"<%a/r%>\"<>\"N\")"));
+        assertEquals("her zaman", BusinessDocs.humanize("TRUE"));
     }
 
     @Test

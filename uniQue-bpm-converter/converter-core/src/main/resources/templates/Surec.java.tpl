@@ -1,7 +1,6 @@
 package @@pkg@@.surec;
 
 import @@pkg@@.model.AvrasyaContainer;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
 
 /**
@@ -16,7 +15,11 @@ public final class Surec {
     /** ark-bpm handler'inin basarili sayilan Status degerleri. */
     public static final String[] BASARILI_DURUMLAR = {@@successStatuses@@};
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    /**
+     * Jackson ObjectMapper'i yansima (reflection) ile kullanilir: kjar'in derlenmesi icin jackson-databind
+     * gerekmez (ark-bpm kjar-parent'i saglamayabilir); calisma zamaninda service tarafinda zaten vardir.
+     */
+    private static volatile Object jsonMapper;
 
     private Surec() {
     }
@@ -104,15 +107,47 @@ public final class Surec {
                 if (!t.startsWith("{")) {
                     return c;
                 }
-                m = JSON.readValue(t, Map.class);
+                m = (Map<String, Object>) json("readValue", String.class, t);
             } else {
-                m = JSON.convertValue(sonuc, Map.class);
+                m = (Map<String, Object>) json("convertValue", Object.class, sonuc);
             }
         } catch (Exception e) {
             return c;
         }
+        if (m == null) {
+            return c;
+        }
         c.merge(m);
         return c;
+    }
+
+    /** {@code ObjectMapper.<metot>(arg, Map.class)}; Jackson yoksa {@code null}. */
+    private static Object json(String method, Class<?> argType, Object arg) throws Exception {
+        Object mapper = jsonMapper;
+        if (mapper == null) {
+            Class<?> cls = jacksonClass();
+            if (cls == null) {
+                return null;
+            }
+            mapper = cls.getConstructor().newInstance();
+            jsonMapper = mapper;
+        }
+        return mapper.getClass().getMethod(method, argType, Class.class).invoke(mapper, arg, Map.class);
+    }
+
+    private static Class<?> jacksonClass() {
+        String name = "com.fasterxml.jackson.databind.ObjectMapper";
+        for (ClassLoader cl : new ClassLoader[] {Thread.currentThread().getContextClassLoader(), Surec.class.getClassLoader()}) {
+            if (cl == null) {
+                continue;
+            }
+            try {
+                return Class.forName(name, true, cl);
+            } catch (ClassNotFoundException e) {
+                // sonraki class loader
+            }
+        }
+        return null;
     }
 
     /** Status basarili degilse hata mesaji (StatusMsg ya da Status), basariliysa {@code null}. */

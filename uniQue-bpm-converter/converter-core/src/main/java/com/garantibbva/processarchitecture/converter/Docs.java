@@ -48,7 +48,7 @@ final class Docs {
 
         // ------------------------------------------------------------------ icindekiler
         md.append("\n## Icindekiler\n\n");
-        String[] toc = {"Ozet", "Proje yapisi", "Maven ve ark-bpm baglantisi", "Surecler ve akis", "Servis entegrasyonu",
+        String[] toc = {"Ozet", "Is aciklamasi", "Proje yapisi", "Maven ve ark-bpm baglantisi", "Surecler ve akis", "Servis entegrasyonu",
             "REST uclari", "Kuyruk gruplari (yetkiler)", "Ayarlar", "Derleme ve calistirma", "Uyarilar"};
         for (int i = 0; i < toc.length; i++) {
             md.append(i + 1).append(". [").append(toc[i]).append("](#").append(anchor(toc[i])).append(")\n");
@@ -66,12 +66,18 @@ final class Docs {
         row(md, "Java", c.o.javaRelease);
         row(md, "Java paketi", "`" + c.pkg + "`");
 
+        // ------------------------------------------------------------------ is aciklamasi
+        md.append("\n## Is aciklamasi\n\nBu akisin is (business) tarafindan ne yaptigi; ayri dosya olarak da ")
+                .append("[").append(Converter.BUSINESS_DOCUMENTATION).append("](").append(Converter.BUSINESS_DOCUMENTATION).append(").\n");
+        BusinessDocs.section(md, c.p, c.o, c.gen.serviceMapping(), c.root);
+
         // ------------------------------------------------------------------ yapi
         String pp = c.pkg.replace('.', '/');
         md.append("\n## Proje yapisi\n\n```\n");
         md.append(a).append("/\n");
         md.append("├── pom.xml                                   aggregator (").append(a).append("-kjar, ").append(a).append("-service)\n");
         md.append("├── README.md                                 bu dokuman\n");
+        md.append("├── IS_ACIKLAMASI.md                          is aciklamasi: surec ne yapar, adim adim akis\n");
         md.append("├── CONVERSION_REPORT.md                      donusum raporu, uyarilar\n");
         md.append("├── ").append(a).append("-kjar/                    BPM surecleri (packaging kjar)\n");
         md.append("│   └── src/main/\n");

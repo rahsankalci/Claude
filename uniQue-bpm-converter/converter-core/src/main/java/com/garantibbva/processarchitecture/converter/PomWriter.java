@@ -62,6 +62,13 @@ final class PomWriter {
             for (String d : o.kjarDependencies.split(",")) {
                 dep(deps, o, d.trim(), null);
             }
+            String jv = o.kjarJacksonVersion == null ? "" : o.kjarJacksonVersion.trim();
+            if (!jv.isEmpty()) {
+                // model/AvrasyaContainer @JsonCreator/@JsonValue kullanir; kjar-parent jackson saglamayabilir.
+                deps.append("    <!-- AvrasyaContainer (@JsonCreator / @JsonValue) icin; calisma zamaninda service tarafindan saglanir -->\n")
+                        .append("    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-annotations</artifactId>")
+                        .append("<version>").append(jv).append("</version><scope>provided</scope></dependency>\n");
+            }
             if (deps.length() > 0) {
                 x.append("  <dependencies>\n").append(deps).append("  </dependencies>\n");
             }

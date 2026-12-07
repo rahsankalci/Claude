@@ -64,7 +64,9 @@ public final class BpmnGenerator {
     /** @return surec kimligi -> BPMN XML (ilki ana surec). */
     public Map<String, String> generate() {
         processIds.add(proc.name);
-        scope(proc.root, proc.name, proc.name, proc.description.isBlank() ? proc.documentation : proc.description,
+        // Surec dokumantasyonu: is aciklamasi (XML aciklamasi + adimlarin ozeti)
+        String doc = com.garantibbva.processarchitecture.converter.BusinessDocs.summary(proc, mapping).replace("**", "");
+        scope(proc.root, proc.name, proc.name, doc,
                 "Avrasya " + proc.name + " (ACLID " + proc.aclId + ", CategoryID " + proc.categoryId + ", konteyner "
                         + proc.containerId + ")");
         return bpmn;

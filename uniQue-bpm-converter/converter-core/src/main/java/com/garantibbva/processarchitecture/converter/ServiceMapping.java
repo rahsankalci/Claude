@@ -50,6 +50,12 @@ public final class ServiceMapping {
         return v.trim();
     }
 
+    /** Is aciklamasi icin {@code <ProgramID>.aciklama} (programin ne yaptigi); yoksa bos. */
+    public String description(String programId) {
+        String v = file.getProperty(programId + ".aciklama");
+        return v == null ? "" : v.trim();
+    }
+
     public boolean required(String key) {
         return REQUIRED.contains(key);
     }
@@ -94,12 +100,14 @@ public final class ServiceMapping {
         StringBuilder sb = new StringBuilder();
         sb.append("# ProgramID -> ark-bpm ").append(o.serviceTaskName).append(" handler parametreleri\n")
                 .append("# Doldurup donusturucude 'Servis eslesme dosyasi' olarak verin ve yeniden Convert edin.\n")
-                .append("# endpoint: application.properties'teki servis adi (host/port oradan okunur)\n\n");
+                .append("# endpoint: application.properties'teki servis adi (host/port oradan okunur)\n")
+                .append("# aciklama: programin is aciklamasi (ne yaptigi); IS_ACIKLAMASI.md / README'ye yazilir\n\n");
         for (String id : programIds) {
             sb.append("# ").append(names.getOrDefault(id, "")).append('\n');
             for (String k : KEYS) {
                 sb.append(id).append('.').append(k).append('=').append(get(id, k)).append('\n');
             }
+            sb.append(id).append(".aciklama=").append(description(id)).append('\n');
             sb.append('\n');
         }
         return sb.toString();
