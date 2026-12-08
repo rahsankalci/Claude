@@ -295,7 +295,8 @@ final class Docs {
                     .append("(*").append(c.className).append("Application (local)*, Run / Debug). Profil `local`, VM secenegi `vm.options` ile aynidir.\n");
             md.append("- IntelliJ: `.idea/misc.xml` sayesinde proje acilinca `pom.xml` Maven projesi olarak ice alinir, proje JDK'si `")
                     .append(c.o.ideaJdkName == null || c.o.ideaJdkName.isBlank() ? c.o.javaRelease : c.o.ideaJdkName)
-                    .append("` olur. Moduller gorunmuyorsa (\"module not specified\"): IntelliJ'i kapatin, `.idea` klasorunu silip yeniden ")
+                    .append("` surumlu SDK olur (Convert, IntelliJ'deki SDK adini kendisi bulur). Maven penceresinde kjar ve service kok projenin ")
+                    .append("altinda gruplanir; gorunmuyorsa Maven penceresinde *Group Modules*'u acin. Moduller gorunmuyorsa (\"module not specified\"): IntelliJ'i kapatin, `.idea` klasorunu silip yeniden ")
                     .append("Convert edin ve `pom.xml`'i *Open as Project* ile acin; ya da `pom.xml` > sag tik > *Add as Maven Project*.\n");
             md.append("- `local` profili olmadan uygulama sunucu ayarlariyla (Oracle) acilmaya calisir.\n");
             md.append("- Ana sinif ark-bpm surec uygulamasidir: `@").append(Converter.simpleName(c.o.processApplicationClass))

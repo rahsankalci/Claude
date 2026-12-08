@@ -140,8 +140,13 @@ public final class ConverterOptions {
     public String defaultGroup = "WQ_GENEL";
     public String errorGroup = "WQ_HATA";
     public String javaRelease = "21";
-    /** IntelliJ'deki proje JDK'sinin (SDK) adi; .idea/misc.xml'e yazilir. */
-    public String ideaJdkName = "21";
+    /**
+     * IntelliJ proje JDK'si: SDK adi ya da surumu (or. "21.0.5"). Proje yazilirken IntelliJ'in jdk.table.xml'inde bu
+     * surumdeki SDK aranir ve onun adi .idea/misc.xml'e yazilir; bulunamazsa bu deger oldugu gibi yazilir.
+     */
+    public String ideaJdkName = "21.0.5";
+    /** IntelliJ Maven penceresinde kjar ve service kok projenin altinda gruplansin ("Group Modules"). */
+    public boolean ideaGroupModules = true;
 
     /** Ayarlari ~/.uniQue-bpm-converter.properties gibi bir dosyaya yazar/okur (masaustu & IntelliJ). */
     public void save(OutputStream out) throws IOException {
@@ -189,6 +194,7 @@ public final class ConverterOptions {
         p.setProperty("errorGroup", errorGroup);
         p.setProperty("javaRelease", javaRelease);
         p.setProperty("ideaJdkName", ideaJdkName);
+        p.setProperty("ideaGroupModules", String.valueOf(ideaGroupModules));
         p.store(new java.io.OutputStreamWriter(out, java.nio.charset.StandardCharsets.UTF_8), "uniQue-bpm-converter");
     }
 
@@ -247,6 +253,7 @@ public final class ConverterOptions {
         o.errorGroup = p.getProperty("errorGroup", o.errorGroup);
         o.javaRelease = p.getProperty("javaRelease", o.javaRelease);
         o.ideaJdkName = p.getProperty("ideaJdkName", o.ideaJdkName);
+        o.ideaGroupModules = Boolean.parseBoolean(p.getProperty("ideaGroupModules", String.valueOf(o.ideaGroupModules)));
         return o;
     }
 
@@ -258,7 +265,7 @@ public final class ConverterOptions {
         o.serviceParentGroupId = serviceParentGroupId; o.serviceParentArtifactId = serviceParentArtifactId; o.serviceParentVersion = serviceParentVersion;
         o.serviceDependencies = serviceDependencies; o.kjarDependencies = kjarDependencies; o.kjarJacksonVersion = kjarJacksonVersion; o.gitCommitIdLenient = gitCommitIdLenient;
         o.applicationName = applicationName; o.localUsers = localUsers; o.localUserRights = localUserRights;
-        o.grpcHost = grpcHost; o.grpcPort = grpcPort; o.grpcSecure = grpcSecure; o.localYamlFile = localYamlFile; o.containerId = containerId; o.ideaJdkName = ideaJdkName;
+        o.grpcHost = grpcHost; o.grpcPort = grpcPort; o.grpcSecure = grpcSecure; o.localYamlFile = localYamlFile; o.containerId = containerId; o.ideaJdkName = ideaJdkName; o.ideaGroupModules = ideaGroupModules;
         o.processApplicationClass = processApplicationClass; o.baseProcessApplicationClass = baseProcessApplicationClass;
         o.scanPackages = scanPackages;
         o.serviceHandler = serviceHandler; o.serviceTaskName = serviceTaskName; o.serviceHandlerExpr = serviceHandlerExpr; o.serviceParamNames = serviceParamNames; o.serviceExtraParams = serviceExtraParams; o.successStatuses = successStatuses; o.programMappingFile = programMappingFile; o.defaultEndpoint = defaultEndpoint; o.defaultGrpcServiceClass = defaultGrpcServiceClass; o.defaultMethod = defaultMethod; o.defaultRequestClass = defaultRequestClass; o.defaultResponseClass = defaultResponseClass;

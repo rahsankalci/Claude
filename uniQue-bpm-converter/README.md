@@ -43,7 +43,7 @@ IntelliJ eklentisi (ağı açık bir makinede): `cd converter-intellij && ./grad
     src/main/java/<paket>/service/ <Süreç>Application  (@ProcessApplication + BaseProcessApplication)
     src/main/resources/            application-default.yaml (sunucu), application-local.yaml (H2, Kafka kapalı)
   vm.options                       -Dspring.profiles.active=local
-  .idea/misc.xml                   IntelliJ: pom.xml Maven projesi olarak içe alınır, proje JDK'si 21
+  .idea/misc.xml                   IntelliJ: pom.xml Maven projesi olarak içe alınır, proje JDK'si 21.0.5 SDK'sı
   .run/<Süreç>Application.run.xml  IntelliJ Run / Debug ayarı (local profil)
 ```
 
@@ -87,11 +87,21 @@ modülleri, bağımlılıklar, kaynak klasörleri) ve proje JDK'sini `21`, dil s
 *<Süreç>Application (local)* çalıştırma ayarı `<artifactId>-service` modülünü kullanır; Maven içe alınmamışsa IntelliJ
 "module not specified" der.
 
-- JDK adı IntelliJ'deki SDK adıyla aynı olmalıdır (*File > Project Structure > SDKs*). Farklıysa (`ms-21`, `corretto-21` gibi)
-  dönüştürücüde *Yerel çalıştırma* sekmesindeki **IntelliJ proje JDK adı** (`ideaJdkName`) değiştirilir; boşsa `javaRelease` kullanılır.
+- **SDK otomatik seçilir**: Convert, projeyi diske yazarken IntelliJ'in kendi ayarlarındaki SDK listesine
+  (`%APPDATA%\JetBrains\IntelliJIdea*\options\jdk.table.xml`; macOS/Linux'ta karşılığı) bakar ve **21.0.5** sürümlü
+  SDK'nın IntelliJ'deki adını (`21`, `openjdk-21`, `corretto-21` ...) `misc.xml`'e yazar. Tam sürüm yoksa en yeni Java 21 SDK'sı
+  seçilir; hiç yoksa uyarı verilir. İstenen sürüm/ad *Yerel çalıştırma* sekmesindeki **IntelliJ proje JDK'si** (`ideaJdkName`,
+  varsayılan `21.0.5`) alanıdır.
+- **Maven penceresi**: kjar ve service, örnek ark projelerindeki gibi kök projenin (`<artifactId>`) **altında** görünür ve
+  pom'larda `<name>` olmadığı için adları artifactId'dir. IntelliJ bu gruplamayı ("Group Modules") proje klasöründe değil kendi
+  ayar klasöründe (`workspace/<ProjectId>.xml`) tuttuğu için Convert projeye bir ProjectId (`.idea/workspace.xml`) verir ve
+  gruplamayı orada açar (*IntelliJ Maven penceresinde ... gruplansın* kutusu, `ideaGroupModules`). IntelliJ açıkken Convert
+  edilirse IntelliJ kendi ayarını geri yazabilir: Convert'ten önce IntelliJ'i kapatın ya da Maven penceresinde
+  *⋮ > Group Modules*'u açın.
 - Proje daha önce düz klasör olarak açıldıysa: IntelliJ'i kapatın, projedeki `.idea` klasörünü silin, yeniden Convert edin ve
   **`pom.xml`'i** açın (*File > Open > pom.xml > Open as Project*). Ya da açık projede `pom.xml` > sağ tık > *Add as Maven Project*.
 - `.gitignore`, `.idea/` altında yalnızca `misc.xml`'i tutar.
+- Testler gerçek IntelliJ ayarlarına dokunmaz (`-Duniqueconverter.ideaConfigDir=...`; `none`: hiç bakma).
 
 ### İş açıklaması (süreç ne yapıyor?)
 Her dönüşümde `IS_ACIKLAMASI.md` üretilir ve aynı metin README'nin *İş açıklaması* bölümüne, özeti de ana BPMN sürecinin

@@ -79,6 +79,7 @@ public final class ConverterApp extends JFrame {
     private final JTextField baseProcessAppClass = new JTextField();
     private final JTextField scanPackages = new JTextField();
     private final JTextField ideaJdk = new JTextField();
+    private final JCheckBox ideaGroup = new JCheckBox("IntelliJ Maven penceresinde kjar ve service kok projenin altinda gorunsun (Group Modules)", true);
     private final JTextField localUsers = new JTextField();
     private final JTextField localRights = new JTextField();
     private final JTextField grpcHost = new JTextField();
@@ -143,7 +144,7 @@ public final class ConverterApp extends JFrame {
                         "yerel kullanici yetkileri (virgullu)", "gRPC host", "gRPC port", "gRPC secure (true/false)",
                         "application-local.yaml sablonu (bos: yerlesik)", "KIE container id (bos: artifactId)",
                         "ana sinif anotasyonu (@ProcessApplication)", "ana sinif arayuzu (BaseProcessApplication)",
-                        "@ComponentScan paketleri (virgullu)", "IntelliJ proje JDK adi (orn. 21)"},
+                        "@ComponentScan paketleri (virgullu)", "IntelliJ proje JDK'si: surum ya da SDK adi (orn. 21.0.5)"},
                 appName, localUsers, localRights, grpcHost, grpcPort, grpcSecure, localYaml, containerId,
                 processAppClass, baseProcessAppClass, scanPackages, ideaJdk);
         JPanel localTop = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
@@ -157,6 +158,7 @@ public final class ConverterApp extends JFrame {
         JPanel localWrap = new JPanel(new BorderLayout());
         localWrap.add(localTop, BorderLayout.NORTH);
         localWrap.add(local, BorderLayout.CENTER);
+        localWrap.add(ideaGroup, BorderLayout.SOUTH);
         settings.addTab("Yerel calistirma", localWrap);
 
         JPanel actions = new JPanel();
@@ -290,6 +292,7 @@ public final class ConverterApp extends JFrame {
         baseProcessAppClass.setText(o.baseProcessApplicationClass);
         scanPackages.setText(o.scanPackages);
         ideaJdk.setText(o.ideaJdkName);
+        ideaGroup.setSelected(o.ideaGroupModules);
         localUsers.setText(o.localUsers);
         localRights.setText(o.localUserRights);
         grpcHost.setText(o.grpcHost);
@@ -340,6 +343,7 @@ public final class ConverterApp extends JFrame {
         }
         o.scanPackages = scanPackages.getText().trim();
         o.ideaJdkName = ideaJdk.getText().trim();
+        o.ideaGroupModules = ideaGroup.isSelected();
         o.localUsers = localUsers.getText().trim();
         o.localUserRights = localRights.getText().trim();
         o.grpcHost = grpcHost.getText().trim();
