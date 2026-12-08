@@ -150,6 +150,11 @@ Async handler'ın `AutoComplete`, `Retries` gibi parametreleri *sabit ek paramet
 | `StartOption=M` | insan görevi; `WorkQueueOption=S` → grup `WQ_<id>`, `C` → konteynerdeki değerden grup; EndCondition sağlanmazsa görev yeniden açılır |
 | `Block` | ayrı BPMN + call activity |
 | `Connection` | tek çıkış düz akış; çok çıkışın hepsi `TRUE` ise paralel (AND), değilse koşullu (XOR) |
+
+**Koşullu (XOR) çıkışlar:** jBPM, ayrılan XOR kapısının *default* dışındaki her çıkışında koşul ister; yoksa kie-maven-plugin
+`Split does not have a constraint for Connection` hatasıyla kjar'ı derlemez. Bu yüzden ilk koşulsuz (`TRUE` ya da çevrilemeyen)
+çıkış kapının **default** dalı olur. Diğer koşulsuz çıkışlar `return true;` koşulu ve `drools:priority="2"` alır; gerçek koşullar
+`drools:priority="1"` ile önce denenir. Dönüştürücü bu durumda uyarı verir.
 | `NDM` eşlemeleri (`F`/`S`/`C`) | aktivitenin giriş script'i (alan kopyala / sabit / birleştir) |
 | koşullar (`("<%yol%>"="00") AND …`) | Java ifadesi (`Surec.eq(Surec.v(c,"yol"),"00") && …`) |
 | `Attributes` (RefBranchNum…) | entegrasyon uçlarında correlation key |
