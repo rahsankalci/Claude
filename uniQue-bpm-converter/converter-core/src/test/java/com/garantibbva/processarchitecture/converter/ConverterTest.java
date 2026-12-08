@@ -350,6 +350,52 @@ class ConverterTest {
         assertTrue(r4.warnings.stream().anyMatch(w -> w.contains("Yerel YAML sablonu okunamadi")));
     }
 
+    /** EBR'de 'Referans' aktivitesinin 3 cikisi: biri gercek kosul, ikisi kosulsuz (TRUE ve cevrilemeyen ifade). */
+    static String multiTrueSplitXml() throws Exception {
+        String xml = ParserTest.resource("EBR_BASIC_TEST.avrasya.xml").replaceAll(">\\s+<", "><");
+        String one = "<Connection><SourceActivityID>103411306</SourceActivityID><DestinationActivityID>152531269</DestinationActivityID>"
+                + "<Description><![CDATA[]]></Description><Condition><![CDATA[TRUE]]></Condition></Connection>";
+        assertTrue(xml.contains(one));
+        String three = "<Connection><SourceActivityID>103411306</SourceActivityID><DestinationActivityID>152531269</DestinationActivityID>"
+                + "<Description><![CDATA[Devam]]></Description><Condition><![CDATA[(\"<%sGK_sALL/sGK_sWIP/status_code%>\"=\"0\")]]></Condition></Connection>"
+                + "<Connection><SourceActivityID>103411306</SourceActivityID><DestinationActivityID>1</DestinationActivityID>"
+                + "<Description><![CDATA[Bitir]]></Description><Condition><![CDATA[TRUE]]></Condition></Connection>"
+                + "<Connection><SourceActivityID>103411306</SourceActivityID><DestinationActivityID>1</DestinationActivityID>"
+                + "<Description><![CDATA[Diger]]></Description><Condition><![CDATA[@@ anlasilmayan (]]></Condition></Connection>";
+        return xml.replace(one, three);
+    }
+
+    @Test
+    void everyDivergingXorFlowHasAConstraint() throws Exception {
+        // jBPM: "Split does not have a constraint for Connection" -> default disindaki her cikis kosullu olmali
+        ConversionResult r = new Converter(new ConverterOptions()).convert(multiTrueSplitXml());
+        String b = r.files.entrySet().stream().filter(e -> e.getKey().endsWith("/EBR_BASIC_TEST.bpmn")).findFirst().orElseThrow().getValue();
+        java.util.regex.Matcher gw = java.util.regex.Pattern.compile(
+                "<bpmn2:exclusiveGateway id=\"([^\"]+)\" name=\"Kosul\"[^>]*gatewayDirection=\"Diverging\" default=\"([^\"]+)\"").matcher(b);
+        assertTrue(gw.find(), b);
+        String id = gw.group(1);
+        String def = gw.group(2);
+        java.util.regex.Matcher f = java.util.regex.Pattern.compile(
+                "<bpmn2:sequenceFlow id=\"([^\"]+)\" sourceRef=\"" + id + "\"[^>]*?(/?)>").matcher(b);
+        int n = 0;
+        int withCond = 0;
+        while (f.find()) {
+            n++;
+            if (f.group(1).equals(def)) {
+                assertEquals("/", f.group(2), "default dal kosulsuz olmali");
+            } else {
+                assertEquals("", f.group(2), f.group(1) + " kosulsuz:\n" + b);
+                withCond++;
+            }
+        }
+        assertEquals(3, n);
+        assertEquals(2, withCond);
+        // gercek kosul once (oncelik 1), kosulsuz olanlar 'return true;' ile en son (oncelik 2)
+        assertTrue(b.contains("drools:priority=\"1\"") && b.contains("drools:priority=\"2\"") && b.contains("return true; //"), b);
+        assertTrue(r.warnings.stream().anyMatch(w -> w.contains("birden fazla kosulsuz")), r.warnings.toString());
+        assertBpmnConsistent("multiTrue", b);
+    }
+
     @Test
     void everyImportedLibraryHasADependency() throws Exception {
         // her XML icin: kjar kodunun import ettigi Jackson paketleri pom'da var, bilinmeyen kutuphane yok

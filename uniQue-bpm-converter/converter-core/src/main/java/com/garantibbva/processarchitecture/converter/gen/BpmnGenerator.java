@@ -128,6 +128,8 @@ public final class BpmnGenerator {
         Node to;
         String name;
         String cond;
+        /** jBPM XOR: en kucuk oncelikli dogru kosul secilir (drools:priority). null: yazilmaz. */
+        Integer priority;
 
         Edge(String id, Node from, Node to) {
             this.id = id;
@@ -360,8 +362,53 @@ public final class BpmnGenerator {
             def.cond = null;
         }
         split.defaultEdge = def;
+        // jBPM: XOR kapisinin default disindaki her cikisinda kosul olmali ("Split does not have a constraint").
+        // Ikinci ve sonraki kosulsuz (TRUE / cevrilemeyen) cikislar 'return true;' alir; gercek kosullar once
+        // denensin diye onlara oncelik 1, bunlara 2 verilir.
+        boolean extra = false;
+        for (Edge e : es) {
+            if (e != def && e.cond == null) {
+                e.cond = "return true; // Avrasya kosulu TRUE ya da cevrilemedi";
+                e.priority = 2;
+                extra = true;
+            }
+        }
+        if (extra) {
+            for (Edge e : es) {
+                if (e != def && e.priority == null) {
+                    e.priority = 1;
+                }
+            }
+            warnings.add("[" + where + "] '" + a.name + "' birden fazla kosulsuz (TRUE / cevrilemeyen) cikisli: biri varsayilan (default) dal, "
+                    + "digerleri 'return true;' kosuluyla en son denenir; XOR'da yalnizca biri izlenir, kontrol edin.");
+        }
         warnings.add("[" + where + "] '" + a.name + "' cok cikislu kosullu: Avrasya dogru olan tum kosullari izler, "
                 + "burada ilk dogru dal (XOR) izlenir; paralel istiyorsaniz kapıyı AND/OR yapin.");
+    }
+
+    /**
+     * Son guvence: ayrilan XOR / OR kapisinin default disindaki her cikisi kosullu olmali; yoksa kie-maven-plugin
+     * "Split does not have a constraint for Connection" ile kjar'i derlemez.
+     */
+    private void requireConstraints(Graph g) {
+        for (Node n : g.nodes) {
+            if (!("exclusiveGateway".equals(n.tag) || "inclusiveGateway".equals(n.tag)) || !"Diverging".equals(n.direction)
+                    || n.out.size() < 2) {
+                continue;
+            }
+            for (Edge e : n.out) {
+                if (e.cond != null) {
+                    continue;
+                }
+                if (n.defaultEdge == null) {
+                    n.defaultEdge = e;
+                } else if (e != n.defaultEdge) {
+                    e.cond = "return true;";
+                    e.priority = 2;
+                    warnings.add("'" + n.name + "' kapisinin kosulsuz cikisina 'return true;' yazildi (" + e.id + ").");
+                }
+            }
+        }
     }
 
     private static String nz(String s) {
@@ -771,6 +818,7 @@ public final class BpmnGenerator {
             x.append("    <bpmn2:property id=\"servisMesaj\" itemSubjectRef=\"_StringItem\" name=\"servisMesaj\"/>\n");
         }
 
+        requireConstraints(g);
         for (Node n : g.nodes) {
             x.append("    <bpmn2:").append(n.tag).append(" id=\"").append(n.id).append('"');
             if ("task".equals(n.tag) || "userTask".equals(n.tag) || "callActivity".equals(n.tag) || n.tag.endsWith("Event")
@@ -804,6 +852,9 @@ public final class BpmnGenerator {
                     .append("\" targetRef=\"").append(e.to.id).append('"');
             if (e.name != null) {
                 x.append(" name=\"").append(xmlEscape(e.name)).append('"');
+            }
+            if (e.priority != null) {
+                x.append(" drools:priority=\"").append(e.priority).append('"');
             }
             if (e.cond == null) {
                 x.append("/>\n");
