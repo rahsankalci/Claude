@@ -18,8 +18,7 @@ final class PomWriter {
                 + "  <groupId>" + o.groupId + "</groupId>\n"
                 + "  <artifactId>" + artifactId + "</artifactId>\n"
                 + "  <version>" + o.version + "</version>\n"
-                + "  <packaging>pom</packaging>\n"
-                + "  <name>" + xmlEscape(processName) + " :: Aggregator</name>\n\n"
+                + "  <packaging>pom</packaging>\n\n"
                 + "  <modules>\n"
                 + "    <module>" + artifactId + "-kjar</module>\n"
                 + "    <module>" + artifactId + "-service</module>\n"
@@ -49,8 +48,7 @@ final class PomWriter {
         x.append("  <groupId>").append(o.groupId).append("</groupId>\n")
                 .append("  <artifactId>").append(artifactId).append("-kjar</artifactId>\n")
                 .append("  <version>").append(o.version).append("</version>\n")
-                .append("  <packaging>kjar</packaging>\n")
-                .append("  <name>").append(xmlEscape(processName)).append(" :: KJAR</name>\n\n");
+                .append("  <packaging>kjar</packaging>\n\n");
         x.append("  <properties>\n")
                 .append("    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n")
                 .append("    <maven.compiler.release>").append(o.javaRelease).append("</maven.compiler.release>\n");
@@ -116,8 +114,7 @@ final class PomWriter {
         }
         x.append("  <groupId>").append(o.groupId).append("</groupId>\n")
                 .append("  <artifactId>").append(artifactId).append("-service</artifactId>\n")
-                .append("  <version>").append(o.version).append("</version>\n")
-                .append("  <name>").append(xmlEscape(processName)).append(" :: Service</name>\n\n");
+                .append("  <version>").append(o.version).append("</version>\n\n");
         x.append("  <properties>\n")
                 .append("    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n")
                 .append("    <maven.compiler.release>").append(o.javaRelease).append("</maven.compiler.release>\n");

@@ -410,7 +410,7 @@ class ConverterTest {
             xml(misc);
             for (String s : new String[] {"<component name=\"MavenProjectsManager\">", "<option value=\"$PROJECT_DIR$/pom.xml\" />",
                     "<component name=\"ExternalStorageConfigurationManager\" enabled=\"true\" />",
-                    "languageLevel=\"JDK_21\"", "project-jdk-name=\"21\"", "project-jdk-type=\"JavaSDK\""}) {
+                    "languageLevel=\"JDK_21\"", "project-jdk-name=\"21.0.5\"", "project-jdk-type=\"JavaSDK\""}) {
                 assertTrue(misc.contains(s), xml + ": " + s + "\n" + misc);
             }
             assertFalse(misc.contains("@@"), misc);
@@ -450,6 +450,86 @@ class ConverterTest {
         o.javaRelease = "17";
         String misc = convert("EBR_BASIC_TEST.avrasya.xml", o).files.get(".idea/misc.xml");
         assertTrue(misc.contains("project-jdk-name=\"17\"") && misc.contains("languageLevel=\"JDK_17\""), misc);
+    }
+
+    @Test
+    void intellijPicksTheInstalledJdkAndGroupsModules(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        // kullanicinin IntelliJ config'i: SDK adlari surumden farkli
+        java.nio.file.Path ij = tmp.resolve("JetBrains/IntelliJIdea2024.3");
+        java.nio.file.Files.createDirectories(ij.resolve("options"));
+        java.nio.file.Files.writeString(ij.resolve("options/jdk.table.xml"), "<application><component name=\"ProjectJdkTable\">"
+                + "<jdk version=\"2\"><name value=\"17\" /><type value=\"JavaSDK\" /><version value=\"Oracle OpenJDK 17.0.9\" /></jdk>"
+                + "<jdk version=\"2\"><name value=\"corretto-21\" /><type value=\"JavaSDK\" /><version value=\"Amazon Corretto 21.0.2\" /></jdk>"
+                + "<jdk version=\"2\"><name value=\"openjdk-21\" /><type value=\"JavaSDK\" /><version value=\"Oracle OpenJDK 21.0.5\" /></jdk>"
+                + "<jdk version=\"2\"><name value=\"Python 3\" /><type value=\"Python SDK\" /><version value=\"Python 3.21.0.5\" /></jdk>"
+                + "</component></application>");
+        java.nio.file.Files.createDirectories(tmp.resolve("JetBrains/WebStorm2024.3/options")); // IntelliJ degil
+        String prev = System.getProperty(IdeaSetup.CONFIG_PROPERTY);
+        System.setProperty(IdeaSetup.CONFIG_PROPERTY, tmp.resolve("JetBrains").toString());
+        try {
+            ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", new ConverterOptions());
+            java.nio.file.Path proj = r.writeTo(tmp.resolve("out"));
+            String misc = java.nio.file.Files.readString(proj.resolve(".idea/misc.xml"));
+            assertTrue(misc.contains("project-jdk-name=\"openjdk-21\""), misc); // 21.0.5'in IntelliJ'deki adi
+            assertEquals(misc, r.files.get(".idea/misc.xml"));
+            xml(misc);
+            // Maven penceresinde gruplama: ProjectId + IntelliJ config/workspace/<id>.xml
+            String ws = java.nio.file.Files.readString(proj.resolve(".idea/workspace.xml"));
+            xml(ws);
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("<component name=\"ProjectId\" id=\"([^\"]+)\" />").matcher(ws);
+            assertTrue(m.find(), ws);
+            String id = m.group(1);
+            java.nio.file.Path prod = ij.resolve("workspace/" + id + ".xml");
+            String px = java.nio.file.Files.readString(prod);
+            xml(px);
+            assertTrue(px.contains("<component name=\"MavenProjectNavigator\">") && px.contains("<option name=\"groupStructurally\" value=\"true\" />"), px);
+            assertFalse(java.nio.file.Files.exists(tmp.resolve("JetBrains/WebStorm2024.3/workspace")));
+            // yeniden donusum: ayni ProjectId, IntelliJ'in kaydettigi diger ayarlar korunur, gruplama yeniden acilir
+            java.nio.file.Files.writeString(prod, "<application>\n  <component name=\"Other\" x=\"1\" />\n"
+                    + "  <component name=\"MavenProjectNavigator\">\n    <option name=\"groupStructurally\" value=\"false\" />\n  </component>\n</application>\n");
+            convert("EBR_BASIC_TEST.avrasya.xml", new ConverterOptions()).writeTo(tmp.resolve("out"));
+            assertEquals(ws, java.nio.file.Files.readString(proj.resolve(".idea/workspace.xml")));
+            px = java.nio.file.Files.readString(prod);
+            xml(px);
+            assertTrue(px.contains("value=\"true\"") && !px.contains("value=\"false\"") && px.contains("name=\"Other\""), px);
+            java.nio.file.Files.writeString(prod, "<application>\n  <component name=\"MavenProjectNavigator\" />\n</application>\n");
+            convert("EBR_BASIC_TEST.avrasya.xml", new ConverterOptions()).writeTo(tmp.resolve("out"));
+            px = java.nio.file.Files.readString(prod);
+            xml(px);
+            assertTrue(px.contains("<option name=\"groupStructurally\" value=\"true\" />"), px);
+            java.nio.file.Files.writeString(prod, "<application>\n  <component name=\"MavenProjectNavigator\">\n    <treeState />\n  </component>\n</application>\n");
+            convert("EBR_BASIC_TEST.avrasya.xml", new ConverterOptions()).writeTo(tmp.resolve("out"));
+            px = java.nio.file.Files.readString(prod);
+            xml(px);
+            assertEquals(1, px.split("groupStructurally", -1).length - 1, px);
+            // gruplama kapatilabilir; SDK bulunamazsa deger aynen kalir ve uyarilir
+            ConverterOptions o = new ConverterOptions();
+            o.ideaGroupModules = false;
+            o.ideaJdkName = "11.0.2";
+            o.javaRelease = "11";
+            ConversionResult r2 = convert("IH_DAB_TANZIM_FC.avrasya.xml", o);
+            java.nio.file.Path p2 = r2.writeTo(tmp.resolve("out"));
+            assertFalse(java.nio.file.Files.exists(p2.resolve(".idea/workspace.xml")));
+            assertTrue(java.nio.file.Files.readString(p2.resolve(".idea/misc.xml")).contains("project-jdk-name=\"11.0.2\""));
+            assertTrue(r2.warnings.stream().anyMatch(w -> w.contains("SDK'si bulunamadi")), r2.warnings.toString());
+        } finally {
+            if (prev == null) {
+                System.clearProperty(IdeaSetup.CONFIG_PROPERTY);
+            } else {
+                System.setProperty(IdeaSetup.CONFIG_PROPERTY, prev);
+            }
+        }
+        // eslestirme kurallari
+        java.util.List<IdeaSetup.Sdk> l = java.util.List.of(new IdeaSetup.Sdk("17", "Oracle OpenJDK 17.0.9"),
+                new IdeaSetup.Sdk("corretto-21", "Amazon Corretto 21.0.2"), new IdeaSetup.Sdk("ms-21", "Microsoft OpenJDK 21.0.6"),
+                new IdeaSetup.Sdk("jbr-21", "JetBrains Runtime 21.0.5"));
+        assertEquals("jbr-21", IdeaSetup.match(l, "21.0.5", "21"));
+        assertEquals("corretto-21", IdeaSetup.match(l, "corretto-21", "21"));
+        assertEquals("ms-21", IdeaSetup.match(l, "21", "21"));      // ad yok: en yeni 21
+        assertEquals("ms-21", IdeaSetup.match(l, "21.0.9", "21"));  // tam surum yok: en yeni 21
+        assertEquals("17", IdeaSetup.match(l, "17", "17"));
+        assertNull(IdeaSetup.match(l, "11", "11"));
+        assertNull(IdeaSetup.match(l, "21.0.50", null));
     }
 
     @Test

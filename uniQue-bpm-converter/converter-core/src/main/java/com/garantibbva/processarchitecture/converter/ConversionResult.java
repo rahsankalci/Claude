@@ -16,6 +16,10 @@ public final class ConversionResult {
     public final Map<String, String> files = new LinkedHashMap<>();
     public final List<String> warnings = new ArrayList<>();
     public final List<String> info = new ArrayList<>();
+    /** IntelliJ: istenen proje JDK'si (ad ya da surum), Java surumu ve Maven penceresinde modul gruplama; bkz. IdeaSetup. */
+    String ideaJdkName;
+    String javaRelease;
+    boolean ideaGroupModules;
 
     ConversionResult(String processName, String artifactId) {
         this.processName = processName;
@@ -33,6 +37,8 @@ public final class ConversionResult {
             Files.createDirectories(p.getParent());
             Files.write(p, e.getValue().getBytes(StandardCharsets.UTF_8));
         }
+        // IntelliJ'in makinedeki SDK adi ve Maven modul gruplamasi (IntelliJ yoksa bir sey yapmaz)
+        IdeaSetup.apply(root, this);
         return root;
     }
 }

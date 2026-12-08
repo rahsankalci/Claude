@@ -194,6 +194,9 @@ public final class Converter {
         iv.put("javaRelease", opt.javaRelease.trim());
         iv.put("ideaJdkName", opt.ideaJdkName == null || opt.ideaJdkName.isBlank() ? opt.javaRelease.trim() : opt.ideaJdkName.trim());
         res.files.put(".idea/misc.xml", Templates.render("idea-misc.xml.tpl", iv));
+        res.ideaJdkName = iv.get("ideaJdkName");
+        res.javaRelease = opt.javaRelease.trim();
+        res.ideaGroupModules = opt.ideaGroupModules;
         res.files.put(".gitignore", "target/\n*.iml\n.idea/*\n!.idea/misc.xml\ntransaction-logs/\nObjectStore/\n");
 
         res.info.add(p.name + ": " + processes.size() + " BPMN, " + gen.serviceTasks() + " otomatik (servis) aktivite, "
