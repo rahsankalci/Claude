@@ -220,7 +220,8 @@ class ConverterTest {
             if (e.getKey().endsWith(".java")) {
                 assertFalse(e.getValue().contains("org.kie") || e.getValue().contains("org.jbpm"), "KIE kodu: " + e.getKey());
             }
-            assertFalse(e.getKey().contains("/handler/") || e.getKey().contains("Controller") || e.getKey().contains("spring.factories"),
+            assertFalse(e.getKey().contains("/handler/") || e.getKey().contains("Controller")
+                    || (e.getKey().contains("spring.factories") && e.getValue().contains("AvrasyaService")),
                     "ark modunda uretilmemeli: " + e.getKey());
             assertFalse(e.getValue().contains("@@"), "cozulmemis yer tutucu: " + e.getKey());
             if (e.getKey().endsWith(".xml") || e.getKey().endsWith(".bpmn")) {
@@ -310,14 +311,21 @@ class ConverterTest {
         assertFalse(app.contains("@@"), app);
         assertEquals("        \"a.b\",\n        \"com.x.y\"", Converter.scanPackages(" a.b ,, ", "com.x.y"));
         assertEquals("        \"com.x\"", Converter.scanPackages("com.x", "com.x.y"));
-        assertEquals("-Dspring.profiles.active=local\n", r.files.get("vm.options"));
+        assertEquals("-DENV=local\n", r.files.get("vm.options"));
+        // -DENV=local -> local profili: Spring yapilandirmayi okumadan once calisan EnvironmentPostProcessor
+        String epp = r.files.get("ih-dab-tanzim-fc-service/src/main/java/com/garantibbva/processarchitecture/ihdabtanzimfc/service/EnvProfileEnvironmentPostProcessor.java");
+        assertNotNull(epp);
+        assertTrue(epp.contains("HIGHEST_PRECEDENCE") && epp.contains("\"ENV\"") && !epp.contains("@@"), epp);
+        assertEquals("org.springframework.boot.env.EnvironmentPostProcessor=\\\n"
+                + "com.garantibbva.processarchitecture.ihdabtanzimfc.service.EnvProfileEnvironmentPostProcessor\n",
+                r.files.get("ih-dab-tanzim-fc-service/src/main/resources/META-INF/spring.factories"));
         String run = r.files.get(".run/IhDabTanzimFcApplication.run.xml");
         xml(run);
-        assertTrue(run.contains("<option name=\"ACTIVE_PROFILES\" value=\"local\" />")
-                && run.contains("value=\"com.garantibbva.processarchitecture.ihdabtanzimfc.service.IhDabTanzimFcApplication\"")
+        assertTrue(!run.contains("ACTIVE_PROFILES") && run.contains("<option name=\"VM_PARAMETERS\" value=\"-DENV=local\" />")
+                && !run.contains("profiles.active") && run.contains("value=\"com.garantibbva.processarchitecture.ihdabtanzimfc.service.IhDabTanzimFcApplication\"")
                 && run.contains("<module name=\"ih-dab-tanzim-fc-service\" />"), run);
         assertTrue(r.files.get(".gitignore").contains("transaction-logs/"));
-        assertTrue(r.files.get(Converter.DOCUMENTATION).contains("-Dspring.profiles.active=local"));
+        assertTrue(r.files.get(Converter.DOCUMENTATION).contains("-DENV=local"));
         assertTrue(r.files.get(Converter.DOCUMENTATION).contains("/rest/server/containers/ih-dab-tanzim-fc/processes/IH_DAB_TANZIM_FC/instances"));
         // REST'ten tip bilgisi olmadan gelen container (Map) kaybolmaz
         assertTrue(r.files.entrySet().stream().filter(e -> e.getKey().endsWith("surec/Surec.java")).findFirst().orElseThrow()
@@ -410,7 +418,7 @@ class ConverterTest {
             xml(misc);
             for (String s : new String[] {"<component name=\"MavenProjectsManager\">", "<option value=\"$PROJECT_DIR$/pom.xml\" />",
                     "<component name=\"ExternalStorageConfigurationManager\" enabled=\"true\" />",
-                    "languageLevel=\"JDK_21\"", "project-jdk-name=\"21.0.5\"", "project-jdk-type=\"JavaSDK\""}) {
+                    "languageLevel=\"JDK_21\"", "project-jdk-name=\"21\"", "project-jdk-type=\"JavaSDK\""}) {
                 assertTrue(misc.contains(s), xml + ": " + s + "\n" + misc);
             }
             assertFalse(misc.contains("@@"), misc);
@@ -460,7 +468,8 @@ class ConverterTest {
         java.nio.file.Files.writeString(ij.resolve("options/jdk.table.xml"), "<application><component name=\"ProjectJdkTable\">"
                 + "<jdk version=\"2\"><name value=\"17\" /><type value=\"JavaSDK\" /><version value=\"Oracle OpenJDK 17.0.9\" /></jdk>"
                 + "<jdk version=\"2\"><name value=\"corretto-21\" /><type value=\"JavaSDK\" /><version value=\"Amazon Corretto 21.0.2\" /></jdk>"
-                + "<jdk version=\"2\"><name value=\"openjdk-21\" /><type value=\"JavaSDK\" /><version value=\"Oracle OpenJDK 21.0.5\" /></jdk>"
+                + "<jdk version=\"2\"><name value=\"21.0.5\" /><type value=\"JavaSDK\" /><version value=\"Oracle OpenJDK 21.0.5\" /></jdk>"
+                + "<jdk version=\"2\"><name value=\"21\" /><type value=\"JavaSDK\" /><version value=\"Oracle OpenJDK 21.0.5\" /></jdk>"
                 + "<jdk version=\"2\"><name value=\"Python 3\" /><type value=\"Python SDK\" /><version value=\"Python 3.21.0.5\" /></jdk>"
                 + "</component></application>");
         java.nio.file.Files.createDirectories(tmp.resolve("JetBrains/WebStorm2024.3/options")); // IntelliJ degil
@@ -470,7 +479,7 @@ class ConverterTest {
             ConversionResult r = convert("EBR_BASIC_TEST.avrasya.xml", new ConverterOptions());
             java.nio.file.Path proj = r.writeTo(tmp.resolve("out"));
             String misc = java.nio.file.Files.readString(proj.resolve(".idea/misc.xml"));
-            assertTrue(misc.contains("project-jdk-name=\"openjdk-21\""), misc); // 21.0.5'in IntelliJ'deki adi
+            assertTrue(misc.contains("project-jdk-name=\"21\""), misc); // varsayilan: adi "21" olan SDK
             assertEquals(misc, r.files.get(".idea/misc.xml"));
             xml(misc);
             // Maven penceresinde gruplama: ProjectId + IntelliJ config/workspace/<id>.xml
