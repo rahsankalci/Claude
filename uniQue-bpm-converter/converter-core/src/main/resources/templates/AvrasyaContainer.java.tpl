@@ -1,10 +1,10 @@
 package @@pkg@@.model;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonValue;
 import java.io.Serializable;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Avrasya surec konteyneri (@@containerRoot@@) - yol tabanli, ic ice Map.
@@ -15,8 +15,14 @@ import java.util.Map;
  * <pre>{"sExport_sWIP":{"return_code":"00"}, ...}</pre>
  * Boylece servisler ve entegrasyon uclari konteyneri duz JSON olarak gonderip alir; bilinmeyen
  * dugumler kaybolmaz.
+ *
+ * <p>Konteyner {@link Map} arayuzunu dogrudan uygular (veri {@code data} alaninda, ust sinif yok): Jackson / KIE Server
+ * onu anotasyon gerekmeden JSON nesnesi olarak okur ve yazar; XStream ve Java serilestirme yalnizca {@code data}
+ * alanini gorur (java.util ust sinifi olsaydi Java 17'de XStream "No converter available" verirdi). Bu yuzden kjar'in JDK
+ * disinda hicbir derleme bagimliligi yoktur (IDE ya da parent hangi kutuphaneleri saglarsa saglasin derlenir).
+ * Yol tabanli {@link #get(String)} Map'in {@code get(Object)}'ini degistirmez.
  */
-public class AvrasyaContainer implements Serializable {
+public class AvrasyaContainer implements Map<String, Object>, Serializable {
 
     private static final long serialVersionUID = 1L;
     public static final String ROOT = "@@containerRoot@@";
@@ -26,16 +32,92 @@ public class AvrasyaContainer implements Serializable {
     public AvrasyaContainer() {
     }
 
-    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
     public AvrasyaContainer(Map<String, Object> data) {
         if (data != null) {
             this.data = deepCopy(data);
         }
     }
 
-    @JsonValue
+    /** Ic veri (canli, kopya degil). */
     public Map<String, Object> toMap() {
         return data;
+    }
+
+    // ---- Map: Jackson / KIE Server JSON'u bu metotlarla okur ve yazar (hepsi data'ya devredilir)
+
+    @Override
+    public int size() {
+        return data.size();
+    }
+
+    @Override
+    public boolean isEmpty() {
+        return data.isEmpty();
+    }
+
+    @Override
+    public boolean containsKey(Object key) {
+        return data.containsKey(key);
+    }
+
+    @Override
+    public boolean containsValue(Object value) {
+        return data.containsValue(value);
+    }
+
+    @Override
+    public Object get(Object key) {
+        return data.get(key);
+    }
+
+    @Override
+    public Object put(String key, Object value) {
+        return data.put(key, value);
+    }
+
+    @Override
+    public Object remove(Object key) {
+        return data.remove(key);
+    }
+
+    @Override
+    public void putAll(Map<? extends String, ?> m) {
+        data.putAll(m);
+    }
+
+    @Override
+    public void clear() {
+        data.clear();
+    }
+
+    @Override
+    public Set<String> keySet() {
+        return data.keySet();
+    }
+
+    @Override
+    public Collection<Object> values() {
+        return data.values();
+    }
+
+    @Override
+    public Set<Map.Entry<String, Object>> entrySet() {
+        return data.entrySet();
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        return o == this || (o instanceof Map && data.equals(o));
+    }
+
+    @Override
+    public int hashCode() {
+        return data.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return data.toString();
     }
 
     /** Yoldaki deger (metin); yoksa {@code null}. */
@@ -118,10 +200,5 @@ public class AvrasyaContainer implements Serializable {
             res.put(e.getKey(), v instanceof Map ? deepCopy((Map<String, Object>) v) : v);
         }
         return res;
-    }
-
-    @Override
-    public String toString() {
-        return data.toString();
     }
 }
