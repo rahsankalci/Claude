@@ -89,9 +89,11 @@ programlar için `servis-eslemesi.properties` dosyasına `<ProgramID>.aciklama=.
 
 ### ark-bpm bağlantısı ve Java 21
 Üretilen pom'larda **doğrudan KIE / jBPM / Spring Boot bağımlılığı yoktur**; kütüphaneler ve `kie-maven-plugin` parent'lardan gelir.
-Tek istisna: kjar'daki `AvrasyaContainer` `@JsonCreator` / `@JsonValue` kullandığından kjar pom'una `jackson-annotations`
-(`provided`, varsayılan `2.15.0`, ayar: `kjarJacksonVersion`; boş bırakılırsa eklenmez) yazılır. `Surec` sınıfı Jackson'ı derleme
-zamanında değil, çalışma zamanında yansıma ile kullanır; bu yüzden kjar-parent `jackson-databind` sağlamasa da derlenir.
+Bağımlılıklar **üretilen kodun `import` satırlarından çıkarılır**: kjar'daki `AvrasyaContainer` `@JsonCreator` / `@JsonValue` kullandığından
+kjar pom'una `jackson-annotations` (`provided`, sürüm ayarı: `kjarJacksonVersion`, varsayılan `2.15.0`; boş bırakılırsa da varsayılan
+kullanılır) yazılır. Başka bir Jackson paketi import edilirse (`jackson-core`, `jackson-databind`) o da eklenir. Kod ark-bpm parent'larının
+sağlamadığı bir kütüphaneyi import ederse dönüştürücü uyarı verir; `kjarDependencies` / `serviceDependencies` ayarına eklenir.
+`Surec` sınıfı Jackson'ı derleme zamanında değil, çalışma zamanında yansıma ile kullanır.
 
 | Modül | Parent (varsayılan) |
 |---|---|

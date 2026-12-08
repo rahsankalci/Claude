@@ -175,7 +175,18 @@ public final class Converter {
         }
         // ---- pom'lar
         res.files.put("pom.xml", PomWriter.aggregator(opt, artifactId, p.name));
-        res.files.put(kjar + "pom.xml", PomWriter.kjar(opt, artifactId, p.name));
+        // bagimliliklar uretilen kodun import'larindan cikarilir ("package ... does not exist" olmasin)
+        java.util.Set<String> kjarImports = DependencyScanner.imports(res.files, kjar + "src/main/java/");
+        res.files.put(kjar + "pom.xml", PomWriter.kjar(opt, artifactId, p.name, DependencyScanner.jacksonArtifacts(kjarImports)));
+        for (String u : DependencyScanner.unknown(kjarImports, pkg)) {
+            res.warnings.add("kjar kodu '" + u + "' import ediyor ama bu kutuphane icin pom'a bagimlilik eklenmedi; "
+                    + "ark-bpm kjar-parent'inda yoksa 'kjarDependencies' ayarina ekleyin.");
+        }
+        java.util.Set<String> svcImports = DependencyScanner.imports(res.files, svc + "src/main/java/");
+        for (String u : DependencyScanner.unknown(svcImports, pkg)) {
+            res.warnings.add("service kodu '" + u + "' import ediyor ama bu kutuphane icin pom'a bagimlilik eklenmedi; "
+                    + "ark-bpm-starter-parent'ta yoksa 'serviceDependencies' ayarina ekleyin.");
+        }
         res.files.put(svc + "pom.xml", PomWriter.service(opt, artifactId, p.name));
         res.files.put(".gitignore", "target/\n*.iml\n.idea/\ntransaction-logs/\nObjectStore/\n");
 
