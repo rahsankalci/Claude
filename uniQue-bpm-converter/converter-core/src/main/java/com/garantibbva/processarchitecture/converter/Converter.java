@@ -151,7 +151,12 @@ public final class Converter {
             v.put("grpcServer", GRPC_SERVER);
             res.files.put(svc + "src/main/resources/application-default.yaml", Templates.render("application-default.yaml.tpl", v));
             res.files.put(svc + "src/main/resources/application-local.yaml", localYaml(opt, v, res.warnings));
-            res.files.put("vm.options", "-Dspring.profiles.active=local\n");
+            res.files.put("vm.options", "-DENV=local\n");
+            // -DENV=local -> 'local' profili (application-local.yaml); ark-bpm ENV'i kendisi isliyorsa da zararsizdir
+            res.files.put(svc + "src/main/java/" + pkgPath + "/service/EnvProfileEnvironmentPostProcessor.java",
+                    Templates.render("EnvProfileEnvironmentPostProcessor.java.tpl", v));
+            res.files.put(svc + "src/main/resources/META-INF/spring.factories", "org.springframework.boot.env.EnvironmentPostProcessor=\\\n"
+                    + v.get("pkg") + ".service.EnvProfileEnvironmentPostProcessor\n");
             res.files.put(".run/" + className + "Application.run.xml", Templates.render("run-config.xml.tpl", v));
             res.files.put(SERVICE_MAPPING, gen.serviceMapping().render(gen.programIds(), gen.programNames()));
             if (handlerExpr.isEmpty()) {

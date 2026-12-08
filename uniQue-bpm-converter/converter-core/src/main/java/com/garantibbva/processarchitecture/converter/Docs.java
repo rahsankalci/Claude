@@ -98,7 +98,7 @@ final class Docs {
             md.append("    └── src/main/\n");
             md.append("        ├── java/").append(pp).append("/service/").append(c.className).append("Application.java  @ProcessApplication + BaseProcessApplication\n");
             md.append("        └── resources/application-default.yaml, application-local.yaml (H2, Kafka kapali)\n");
-            md.append("vm.options                                    -Dspring.profiles.active=local\n");
+            md.append("vm.options                                    -DENV=local\n");
             md.append(".run/").append(c.className).append("Application.run.xml   IntelliJ calistirma / debug ayari (local profil)\n");
         } else {
             md.append("│           └── handler/                     AvrasyaServiceWorkItemHandler, AvrasyaServiceConfig\n");
@@ -289,10 +289,10 @@ final class Docs {
         md.append("mvn clean install                                   # kjar + service (Java ").append(c.o.javaRelease).append(")\n");
         if (ark) {
             md.append("# yerel (H2): local profil\n");
-            md.append("java -Dspring.profiles.active=local -jar ").append(a).append("-service/target/").append(a).append("-service-")
+            md.append("java -DENV=local -jar ").append(a).append("-service/target/").append(a).append("-service-")
                     .append(c.o.version).append(".jar\n```\n\n");
             md.append("- **IntelliJ**: `.run/").append(c.className).append("Application.run.xml` hazir calistirma ayaridir ")
-                    .append("(*").append(c.className).append("Application (local)*, Run / Debug). Profil `local`, VM secenegi `vm.options` ile aynidir.\n");
+                    .append("(*").append(c.className).append("Application (local)*, Run / Debug). VM secenegi `-DENV=local` (`vm.options` ile ayni), *Active profiles* bostur; ENV=local, `application-local.yaml`i (local profili) etkinlestirir.\n");
             md.append("- IntelliJ: `.idea/misc.xml` sayesinde proje acilinca `pom.xml` Maven projesi olarak ice alinir, proje JDK'si `")
                     .append(c.o.ideaJdkName == null || c.o.ideaJdkName.isBlank() ? c.o.javaRelease : c.o.ideaJdkName)
                     .append("` surumlu SDK olur (Convert, IntelliJ'deki SDK adini kendisi bulur). Maven penceresinde kjar ve service kok projenin ")

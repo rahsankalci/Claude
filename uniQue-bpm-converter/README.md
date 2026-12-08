@@ -42,8 +42,8 @@ IntelliJ eklentisi (ağı açık bir makinede): `cd converter-intellij && ./grad
   <artifactId>-service/            parent: ark-bpm-starter-parent
     src/main/java/<paket>/service/ <Süreç>Application  (@ProcessApplication + BaseProcessApplication)
     src/main/resources/            application-default.yaml (sunucu), application-local.yaml (H2, Kafka kapalı)
-  vm.options                       -Dspring.profiles.active=local
-  .idea/misc.xml                   IntelliJ: pom.xml Maven projesi olarak içe alınır, proje JDK'si 21.0.5 SDK'sı
+  vm.options                       -DENV=local (Active profiles boş)
+  .idea/misc.xml                   IntelliJ: pom.xml Maven projesi olarak içe alınır, proje SDK'sı 21
   .run/<Süreç>Application.run.xml  IntelliJ Run / Debug ayarı (local profil)
 ```
 
@@ -56,7 +56,9 @@ ark-bpm-springboot-app, yerel veritabanını `local` profilinde H2 olarak kurar 
 - Her iki dosyada `spring.application.name` (varsayılan: artifactId) tanımlıdır.
 - `application-local.yaml`: yetki kapalı + yerel kullanıcı grupları (sürecin `WQ_*` kuyrukları + `BPMA-TASK-*` yetkileri),
   `ark.bpm.grpc` servis adresleri, Kafka / messaging kapalı.
-- `local` profili `vm.options` ve IntelliJ'in otomatik tanıdığı `.run/<Süreç>Application.run.xml` ile açılır; IntelliJ'de
+- Ortam ark-bpm'deki gibi **`-DENV=local`** VM seçeneğiyle seçilir; IntelliJ'de *Active profiles* **boş** kalır. Profil
+  verilmemişse ve `application-<ENV>.yaml` varsa service'teki `EnvProfileEnvironmentPostProcessor` o profili açar
+  (ENV=local → `application-local.yaml`). Bu ayar `vm.options` ve IntelliJ'in otomatik tanıdığı `.run/<Süreç>Application.run.xml` ile gelir; IntelliJ'de
   *<Süreç>Application (local)* seçilip Run / Debug edilir. Profil olmadan uygulama sunucu ayarlarıyla (Oracle) açılmaya çalışır.
 
 - **Ana sınıf**: ark-bpm süreç uygulaması olarak üretilir: `@ProcessApplication`, ark paketlerini tarayan `@ComponentScan`
@@ -88,10 +90,9 @@ modülleri, bağımlılıklar, kaynak klasörleri) ve proje JDK'sini `21`, dil s
 "module not specified" der.
 
 - **SDK otomatik seçilir**: Convert, projeyi diske yazarken IntelliJ'in kendi ayarlarındaki SDK listesine
-  (`%APPDATA%\JetBrains\IntelliJIdea*\options\jdk.table.xml`; macOS/Linux'ta karşılığı) bakar ve **21.0.5** sürümlü
-  SDK'nın IntelliJ'deki adını (`21`, `openjdk-21`, `corretto-21` ...) `misc.xml`'e yazar. Tam sürüm yoksa en yeni Java 21 SDK'sı
-  seçilir; hiç yoksa uyarı verilir. İstenen sürüm/ad *Yerel çalıştırma* sekmesindeki **IntelliJ proje JDK'si** (`ideaJdkName`,
-  varsayılan `21.0.5`) alanıdır.
+  (`%APPDATA%\JetBrains\IntelliJIdea*\options\jdk.table.xml`; macOS/Linux'ta karşılığı) bakar: adı **`21`** olan SDK varsa
+  onu, yoksa en yeni Java 21 SDK'sını (`openjdk-21`, `corretto-21` ...) `misc.xml`'e yazar; hiç yoksa uyarı verilir. İstenen sürüm/ad *Yerel çalıştırma* sekmesindeki **IntelliJ proje JDK'si** (`ideaJdkName`,
+  varsayılan `21`; `21.0.5` gibi tam sürüm de yazılabilir) alanıdır.
 - **Maven penceresi**: kjar ve service, örnek ark projelerindeki gibi kök projenin (`<artifactId>`) **altında** görünür ve
   pom'larda `<name>` olmadığı için adları artifactId'dir. IntelliJ bu gruplamayı ("Group Modules") proje klasöründe değil kendi
   ayar klasöründe (`workspace/<ProjectId>.xml`) tuttuğu için Convert projeye bir ProjectId (`.idea/workspace.xml`) verir ve

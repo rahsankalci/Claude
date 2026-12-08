@@ -144,11 +144,11 @@ public final class ConverterApp extends JFrame {
                         "yerel kullanici yetkileri (virgullu)", "gRPC host", "gRPC port", "gRPC secure (true/false)",
                         "application-local.yaml sablonu (bos: yerlesik)", "KIE container id (bos: artifactId)",
                         "ana sinif anotasyonu (@ProcessApplication)", "ana sinif arayuzu (BaseProcessApplication)",
-                        "@ComponentScan paketleri (virgullu)", "IntelliJ proje JDK'si: surum ya da SDK adi (orn. 21.0.5)"},
+                        "@ComponentScan paketleri (virgullu)", "IntelliJ proje JDK'si: surum ya da SDK adi (orn. 21)"},
                 appName, localUsers, localRights, grpcHost, grpcPort, grpcSecure, localYaml, containerId,
                 processAppClass, baseProcessAppClass, scanPackages, ideaJdk);
         JPanel localTop = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
-        localTop.add(new JLabel("'local' profili: H2, Kafka kapali (vm.options + IntelliJ .run ayari uretilir)"));
+        localTop.add(new JLabel("-DENV=local: H2, Kafka kapali; Active profiles bos (vm.options + IntelliJ .run ayari uretilir)"));
         localTop.add(button("YAML sablonu sec...", e -> {
             JFileChooser fc = new JFileChooser();
             if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {

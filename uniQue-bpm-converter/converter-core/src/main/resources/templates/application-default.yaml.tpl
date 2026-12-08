@@ -4,7 +4,7 @@
 #
 # Surec motoru, veritabani (Oracle), guvenlik ve servis cagri (work item handler) ayarlari
 # ark-bpm-springboot kutuphanelerinden gelir. Yerelde (H2) calistirmak icin 'local' profili:
-#   -Dspring.profiles.active=local   (vm.options; IntelliJ calistirma ayari .run/ altinda hazir)
+#   -DENV=local   (vm.options; IntelliJ calistirma ayari .run/ altinda hazir)
 #
 # NOT: Bu projede application.properties / application.yaml URETILMEZ; ark-bpm jar'indaki ayni adli
 # dosyalari golgelememesi icin yalnizca profil dosyalari (application-<profil>.yaml) kullanilir.

@@ -1,6 +1,6 @@
 # =====================================================================
 # @@processName@@ - yerel calistirma ('local' profili): H2 veritabani, Kafka kapali.
-# Etkinlestirme: -Dspring.profiles.active=local (vm.options / .run/@@className@@Application.run.xml)
+# Etkinlestirme: -DENV=local (Active profiles bos; vm.options / .run/@@className@@Application.run.xml)
 # Veritabani: ark-bpm-springboot-app icindeki application-local.properties H2 kullanir
 #   (jdbc:h2:.../${spring.application.name}); bu yuzden spring.application.name zorunludur.
 # =====================================================================

@@ -144,7 +144,7 @@ public final class ConverterOptions {
      * IntelliJ proje JDK'si: SDK adi ya da surumu (or. "21.0.5"). Proje yazilirken IntelliJ'in jdk.table.xml'inde bu
      * surumdeki SDK aranir ve onun adi .idea/misc.xml'e yazilir; bulunamazsa bu deger oldugu gibi yazilir.
      */
-    public String ideaJdkName = "21.0.5";
+    public String ideaJdkName = "21";
     /** IntelliJ Maven penceresinde kjar ve service kok projenin altinda gruplansin ("Group Modules"). */
     public boolean ideaGroupModules = true;
 
