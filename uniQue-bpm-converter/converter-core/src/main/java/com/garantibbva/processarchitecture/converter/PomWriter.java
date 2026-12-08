@@ -31,6 +31,11 @@ final class PomWriter {
     }
 
     static String kjar(ConverterOptions o, String artifactId, String processName) {
+        return kjar(o, artifactId, processName, java.util.Collections.emptySet());
+    }
+
+    /** {@code jackson}: kjar kaynaklarinin import'larindan cikan Jackson artifact'lari (bkz. DependencyScanner). */
+    static String kjar(ConverterOptions o, String artifactId, String processName, java.util.Set<String> jackson) {
         StringBuilder x = new StringBuilder(HEAD);
         if (o.useArkBpm) {
             x.append("\n  <!-- kjar, KIE'ye dogrudan degil ark-bpm kjar-parent'ina baglidir. -->\n");
@@ -62,12 +67,18 @@ final class PomWriter {
             for (String d : o.kjarDependencies.split(",")) {
                 dep(deps, o, d.trim(), null);
             }
-            String jv = o.kjarJacksonVersion == null ? "" : o.kjarJacksonVersion.trim();
-            if (!jv.isEmpty()) {
-                // model/AvrasyaContainer @JsonCreator/@JsonValue kullanir; kjar-parent jackson saglamayabilir.
-                deps.append("    <!-- AvrasyaContainer (@JsonCreator / @JsonValue) icin; calisma zamaninda service tarafindan saglanir -->\n")
-                        .append("    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-annotations</artifactId>")
-                        .append("<version>").append(jv).append("</version><scope>provided</scope></dependency>\n");
+            // Uretilen kjar kodunun import ettigi Jackson paketleri (AvrasyaContainer: @JsonCreator / @JsonValue);
+            // kjar-parent bunlari saglamayabilir. Surum bos birakilsa da eklenir: gereklilik koddan cikarilir.
+            String jv = o.kjarJacksonVersion == null || o.kjarJacksonVersion.isBlank() ? "2.15.0" : o.kjarJacksonVersion.trim();
+            for (String a : jackson) {
+                if (o.kjarDependencies.contains(a)) {
+                    continue;
+                }
+                deps.append("    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>").append(a)
+                        .append("</artifactId><version>").append(jv).append("</version><scope>provided</scope></dependency>\n");
+            }
+            if (!jackson.isEmpty()) {
+                deps.insert(0, "    <!-- Uretilen kjar kodunun import ettigi Jackson paketleri; calisma zamaninda service tarafindan saglanir -->\n");
             }
             if (deps.length() > 0) {
                 x.append("  <dependencies>\n").append(deps).append("  </dependencies>\n");

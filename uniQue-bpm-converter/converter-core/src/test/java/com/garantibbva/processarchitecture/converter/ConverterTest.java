@@ -195,7 +195,9 @@ class ConverterTest {
         String surec = r.files.get("ebr-basic-test-kjar/src/main/java/" + pkg + "/surec/Surec.java");
         assertFalse(surec.contains("import com.fasterxml"), surec);
         o.kjarJacksonVersion = "";
-        assertFalse(convert("EBR_BASIC_TEST.avrasya.xml", o).files.get("ebr-basic-test-kjar/pom.xml").contains("jackson"));
+        // bagimlilik koddan cikarilir: surum ayari bos olsa da jackson-annotations pom'a yazilir
+        assertTrue(convert("EBR_BASIC_TEST.avrasya.xml", o).files.get("ebr-basic-test-kjar/pom.xml")
+                .contains("<artifactId>jackson-annotations</artifactId><version>2.15.0</version><scope>provided</scope>"));
         o.kjarJacksonVersion = "2.15.0";
         // ek ark-bpm bagimliligi verilirse eklenir
         o.serviceDependencies = "ark-bpm-springboot-app, x.y:ark-bpm-springboot-common";
@@ -346,6 +348,36 @@ class ConverterTest {
         ConversionResult r4 = convert("IH_DAB_TANZIM_FC.avrasya.xml", o);
         assertTrue(r4.files.get(res + "application-local.yaml").contains("UQActivityOperations"));
         assertTrue(r4.warnings.stream().anyMatch(w -> w.contains("Yerel YAML sablonu okunamadi")));
+    }
+
+    @Test
+    void everyImportedLibraryHasADependency() throws Exception {
+        // her XML icin: kjar kodunun import ettigi Jackson paketleri pom'da var, bilinmeyen kutuphane yok
+        for (String xml : new String[] {"EBR_BASIC_TEST.avrasya.xml", "IH_DAB_TANZIM_FC.avrasya.xml"}) {
+            for (String ver : new String[] {"2.15.0", ""}) {
+                ConverterOptions o = new ConverterOptions();
+                o.kjarJacksonVersion = ver;
+                ConversionResult r = convert(xml, o);
+                String kjarDir = r.files.keySet().stream().filter(k -> k.endsWith("-kjar/pom.xml")).findFirst().orElseThrow()
+                        .replace("pom.xml", "");
+                String pom = r.files.get(kjarDir + "pom.xml");
+                java.util.Set<String> imp = DependencyScanner.imports(r.files, kjarDir + "src/main/java/");
+                assertTrue(imp.stream().anyMatch(i -> i.startsWith("com.fasterxml.jackson.annotation.")), xml);
+                for (String a : DependencyScanner.jacksonArtifacts(imp)) {
+                    assertTrue(pom.contains("<artifactId>" + a + "</artifactId>"), xml + ": " + a + " eksik\n" + pom);
+                }
+                assertTrue(r.warnings.stream().noneMatch(w -> w.contains("import ediyor")), r.warnings.toString());
+            }
+        }
+        // bilinmeyen kutuphane uyarisi
+        assertEquals(java.util.List.of("org.apache.poi.Foo"),
+                DependencyScanner.unknown(new java.util.LinkedHashSet<>(java.util.List.of(
+                        "java.util.Map", "org.kie.api.X", "com.fasterxml.jackson.annotation.JsonValue", "a.b.C.D", "org.apache.poi.Foo")), "a.b"));
+        // kjarDependencies'te zaten varsa ikinci kez eklenmez
+        ConverterOptions o = new ConverterOptions();
+        o.kjarDependencies = "x.y:jackson-annotations";
+        String p = convert("EBR_BASIC_TEST.avrasya.xml", o).files.get("ebr-basic-test-kjar/pom.xml");
+        assertEquals(1, p.split("<artifactId>jackson-annotations</artifactId>", -1).length - 1, p);
     }
 
     @Test
