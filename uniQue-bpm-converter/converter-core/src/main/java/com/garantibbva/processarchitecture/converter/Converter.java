@@ -188,7 +188,13 @@ public final class Converter {
                     + "ark-bpm-starter-parent'ta yoksa 'serviceDependencies' ayarina ekleyin.");
         }
         res.files.put(svc + "pom.xml", PomWriter.service(opt, artifactId, p.name));
-        res.files.put(".gitignore", "target/\n*.iml\n.idea/\ntransaction-logs/\nObjectStore/\n");
+        // IntelliJ: acilista pom.xml Maven projesi olarak ice alinir, proje JDK'si / dil seviyesi ayarlanir
+        // (yoksa klasorler duz klasor kalir, calistirma ayari "module not specified" der)
+        java.util.Map<String, String> iv = new java.util.HashMap<>();
+        iv.put("javaRelease", opt.javaRelease.trim());
+        iv.put("ideaJdkName", opt.ideaJdkName == null || opt.ideaJdkName.isBlank() ? opt.javaRelease.trim() : opt.ideaJdkName.trim());
+        res.files.put(".idea/misc.xml", Templates.render("idea-misc.xml.tpl", iv));
+        res.files.put(".gitignore", "target/\n*.iml\n.idea/*\n!.idea/misc.xml\ntransaction-logs/\nObjectStore/\n");
 
         res.info.add(p.name + ": " + processes.size() + " BPMN, " + gen.serviceTasks() + " otomatik (servis) aktivite, "
                 + gen.humanTasks() + " insan gorevi, " + gen.programIds().size() + " ProgramID");

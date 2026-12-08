@@ -43,6 +43,7 @@ IntelliJ eklentisi (ağı açık bir makinede): `cd converter-intellij && ./grad
     src/main/java/<paket>/service/ <Süreç>Application  (@ProcessApplication + BaseProcessApplication)
     src/main/resources/            application-default.yaml (sunucu), application-local.yaml (H2, Kafka kapalı)
   vm.options                       -Dspring.profiles.active=local
+  .idea/misc.xml                   IntelliJ: pom.xml Maven projesi olarak içe alınır, proje JDK'si 21
   .run/<Süreç>Application.run.xml  IntelliJ Run / Debug ayarı (local profil)
 ```
 
@@ -79,6 +80,18 @@ ark-bpm-springboot-app, yerel veritabanını `local` profilinde H2 olarak kurar 
 *Yerel çalıştırma* sekmesinden (ya da ayar dosyasından) değiştirilebilir: `applicationName`, `localUsers`, `localUserRights`,
 `grpcHost` / `grpcPort` / `grpcSecure`, `containerId` ve `localYamlFile`. Son ayar, çalışan bir projenin `application-local.yaml` dosyasını
 olduğu gibi kopyalar; dosyada `spring:` yoksa `spring.application.name` başa, `kieserver:` yoksa KIE Server bloğu sona eklenir.
+
+### IntelliJ'de açma (Java 21)
+Üretilen proje `.idea/misc.xml` içerir: IntelliJ projeyi açarken kök `pom.xml`'i **Maven projesi** olarak içe alır (kjar ve service
+modülleri, bağımlılıklar, kaynak klasörleri) ve proje JDK'sini `21`, dil seviyesini `JDK_21` yapar. `.run/` altındaki
+*<Süreç>Application (local)* çalıştırma ayarı `<artifactId>-service` modülünü kullanır; Maven içe alınmamışsa IntelliJ
+"module not specified" der.
+
+- JDK adı IntelliJ'deki SDK adıyla aynı olmalıdır (*File > Project Structure > SDKs*). Farklıysa (`ms-21`, `corretto-21` gibi)
+  dönüştürücüde *Yerel çalıştırma* sekmesindeki **IntelliJ proje JDK adı** (`ideaJdkName`) değiştirilir; boşsa `javaRelease` kullanılır.
+- Proje daha önce düz klasör olarak açıldıysa: IntelliJ'i kapatın, projedeki `.idea` klasörünü silin, yeniden Convert edin ve
+  **`pom.xml`'i** açın (*File > Open > pom.xml > Open as Project*). Ya da açık projede `pom.xml` > sağ tık > *Add as Maven Project*.
+- `.gitignore`, `.idea/` altında yalnızca `misc.xml`'i tutar.
 
 ### İş açıklaması (süreç ne yapıyor?)
 Her dönüşümde `IS_ACIKLAMASI.md` üretilir ve aynı metin README'nin *İş açıklaması* bölümüne, özeti de ana BPMN sürecinin
