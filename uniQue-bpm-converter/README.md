@@ -89,11 +89,16 @@ programlar için `servis-eslemesi.properties` dosyasına `<ProgramID>.aciklama=.
 
 ### ark-bpm bağlantısı ve Java 21
 Üretilen pom'larda **doğrudan KIE / jBPM / Spring Boot bağımlılığı yoktur**; kütüphaneler ve `kie-maven-plugin` parent'lardan gelir.
-Bağımlılıklar **üretilen kodun `import` satırlarından çıkarılır**: kjar'daki `AvrasyaContainer` `@JsonCreator` / `@JsonValue` kullandığından
-kjar pom'una `jackson-annotations` (`provided`, sürüm ayarı: `kjarJacksonVersion`, varsayılan `2.15.0`; boş bırakılırsa da varsayılan
-kullanılır) yazılır. Başka bir Jackson paketi import edilirse (`jackson-core`, `jackson-databind`) o da eklenir. Kod ark-bpm parent'larının
-sağlamadığı bir kütüphaneyi import ederse dönüştürücü uyarı verir; `kjarDependencies` / `serviceDependencies` ayarına eklenir.
-`Surec` sınıfı Jackson'ı derleme zamanında değil, çalışma zamanında yansıma ile kullanır.
+**kjar'ın JDK dışında derleme bağımlılığı yoktur.** `AvrasyaContainer`, `Map` arayüzünü doğrudan uygular (veri `data` alanında):
+Jackson / KIE Server onu anotasyon gerekmeden düz JSON nesnesi olarak okur ve yazar; XStream ve Java serileştirme yalnızca `data`
+alanını görür. `Surec` Jackson'ı derleme zamanında değil, çalışma zamanında yansıma ile kullanır. Böylece kjar, IntelliJ Maven projesini
+yeniden yüklemese ya da parent Jackson sağlamasa da derlenir (`package com.fasterxml.jackson.annotation does not exist` olmaz).
+JSON (düz / tipli), JAXB ve XSTREAM biçimleriyle süreç başlatma ve değişken okuma denenmiştir.
+
+Bağımlılıklar yine de **üretilen kodun `import` satırlarından çıkarılır**: kod bir Jackson paketi import ederse (`jackson-annotations`,
+`jackson-core`, `jackson-databind`) kjar pom'una `provided` olarak yazılır (sürüm: `kjarJacksonVersion`, varsayılan `2.15.0`).
+ark-bpm parent'larının sağlamadığı bir kütüphane import edilirse dönüştürücü uyarı verir; `kjarDependencies` / `serviceDependencies`
+ayarına eklenir.
 
 | Modül | Parent (varsayılan) |
 |---|---|

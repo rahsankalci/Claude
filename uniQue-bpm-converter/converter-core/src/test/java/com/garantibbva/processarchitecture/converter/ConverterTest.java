@@ -187,18 +187,22 @@ class ConverterTest {
         o.gitCommitIdLenient = false;
         assertFalse(convert("EBR_BASIC_TEST.avrasya.xml", o).files.get("ebr-basic-test-service/pom.xml").contains("git-commit-id"));
         o.gitCommitIdLenient = true;
-        // AvrasyaContainer @JsonCreator/@JsonValue kullanir: kjar-parent saglamasa da derlensin diye yalnizca
-        // jackson-annotations (provided) eklenir; jackson-databind gerekmez (Surec onu yansima ile kullanir)
-        assertTrue(kjar.contains("<artifactId>jackson-annotations</artifactId><version>2.15.0</version><scope>provided</scope>"), kjar);
-        assertFalse(kjar.contains("jackson-databind"), kjar);
+        // kjar'in JDK disinda derleme bagimliligi yok: AvrasyaContainer bir LinkedHashMap, Surec Jackson'i yansima ile kullanir.
+        // (IntelliJ Maven'i yeniden yuklemese / parent saglamasa da "package ... does not exist" olmaz)
+        assertFalse(kjar.contains("jackson"), kjar);
         String pkg = "com/garantibbva/processarchitecture/ebrbasictest";
         String surec = r.files.get("ebr-basic-test-kjar/src/main/java/" + pkg + "/surec/Surec.java");
         assertFalse(surec.contains("import com.fasterxml"), surec);
-        o.kjarJacksonVersion = "";
-        // bagimlilik koddan cikarilir: surum ayari bos olsa da jackson-annotations pom'a yazilir
-        assertTrue(convert("EBR_BASIC_TEST.avrasya.xml", o).files.get("ebr-basic-test-kjar/pom.xml")
-                .contains("<artifactId>jackson-annotations</artifactId><version>2.15.0</version><scope>provided</scope>"));
-        o.kjarJacksonVersion = "2.15.0";
+        String model = r.files.get("ebr-basic-test-kjar/src/main/java/" + pkg + "/model/AvrasyaContainer.java");
+        assertTrue(model.contains("public class AvrasyaContainer implements Map<String, Object>, Serializable {"), model);
+        for (String f : r.files.keySet()) {
+            if (f.startsWith("ebr-basic-test-kjar/src/main/java/")) {
+                for (String line : r.files.get(f).split("\n")) {
+                    assertTrue(!line.startsWith("import ") || line.startsWith("import java.")
+                            || line.startsWith("import com.garantibbva.processarchitecture.ebrbasictest."), f + ": " + line);
+                }
+            }
+        }
         // ek ark-bpm bagimliligi verilirse eklenir
         o.serviceDependencies = "ark-bpm-springboot-app, x.y:ark-bpm-springboot-common";
         String svc2 = convert("EBR_BASIC_TEST.avrasya.xml", o).files.get("ebr-basic-test-service/pom.xml");
@@ -408,7 +412,8 @@ class ConverterTest {
                         .replace("pom.xml", "");
                 String pom = r.files.get(kjarDir + "pom.xml");
                 java.util.Set<String> imp = DependencyScanner.imports(r.files, kjarDir + "src/main/java/");
-                assertTrue(imp.stream().anyMatch(i -> i.startsWith("com.fasterxml.jackson.annotation.")), xml);
+                // kjar yalnizca JDK ve kendi paketini import eder
+                assertTrue(imp.stream().allMatch(i -> i.startsWith("java.") || i.startsWith("com.garantibbva.processarchitecture.")), imp.toString());
                 for (String a : DependencyScanner.jacksonArtifacts(imp)) {
                     assertTrue(pom.contains("<artifactId>" + a + "</artifactId>"), xml + ": " + a + " eksik\n" + pom);
                 }
@@ -419,10 +424,13 @@ class ConverterTest {
         assertEquals(java.util.List.of("org.apache.poi.Foo"),
                 DependencyScanner.unknown(new java.util.LinkedHashSet<>(java.util.List.of(
                         "java.util.Map", "org.kie.api.X", "com.fasterxml.jackson.annotation.JsonValue", "a.b.C.D", "org.apache.poi.Foo")), "a.b"));
-        // kjarDependencies'te zaten varsa ikinci kez eklenmez
+        // kod Jackson import ederse bagimlilik eklenir; kjarDependencies'te zaten varsa ikinci kez eklenmez
+        assertEquals(java.util.Set.of("jackson-annotations"), DependencyScanner.jacksonArtifacts(java.util.Set.of("com.fasterxml.jackson.annotation.JsonValue")));
         ConverterOptions o = new ConverterOptions();
+        String p = PomWriter.kjar(o, "a", "A", java.util.Set.of("jackson-annotations"));
+        assertTrue(p.contains("<artifactId>jackson-annotations</artifactId><version>2.15.0</version><scope>provided</scope>"), p);
         o.kjarDependencies = "x.y:jackson-annotations";
-        String p = convert("EBR_BASIC_TEST.avrasya.xml", o).files.get("ebr-basic-test-kjar/pom.xml");
+        p = PomWriter.kjar(o, "a", "A", java.util.Set.of("jackson-annotations"));
         assertEquals(1, p.split("<artifactId>jackson-annotations</artifactId>", -1).length - 1, p);
     }
 
