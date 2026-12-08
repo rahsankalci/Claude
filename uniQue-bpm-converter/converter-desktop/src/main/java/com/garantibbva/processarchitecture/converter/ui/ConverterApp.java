@@ -78,6 +78,7 @@ public final class ConverterApp extends JFrame {
     private final JTextField processAppClass = new JTextField();
     private final JTextField baseProcessAppClass = new JTextField();
     private final JTextField scanPackages = new JTextField();
+    private final JTextField ideaJdk = new JTextField();
     private final JTextField localUsers = new JTextField();
     private final JTextField localRights = new JTextField();
     private final JTextField grpcHost = new JTextField();
@@ -142,9 +143,9 @@ public final class ConverterApp extends JFrame {
                         "yerel kullanici yetkileri (virgullu)", "gRPC host", "gRPC port", "gRPC secure (true/false)",
                         "application-local.yaml sablonu (bos: yerlesik)", "KIE container id (bos: artifactId)",
                         "ana sinif anotasyonu (@ProcessApplication)", "ana sinif arayuzu (BaseProcessApplication)",
-                        "@ComponentScan paketleri (virgullu)"},
+                        "@ComponentScan paketleri (virgullu)", "IntelliJ proje JDK adi (orn. 21)"},
                 appName, localUsers, localRights, grpcHost, grpcPort, grpcSecure, localYaml, containerId,
-                processAppClass, baseProcessAppClass, scanPackages);
+                processAppClass, baseProcessAppClass, scanPackages, ideaJdk);
         JPanel localTop = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
         localTop.add(new JLabel("'local' profili: H2, Kafka kapali (vm.options + IntelliJ .run ayari uretilir)"));
         localTop.add(button("YAML sablonu sec...", e -> {
@@ -288,6 +289,7 @@ public final class ConverterApp extends JFrame {
         processAppClass.setText(o.processApplicationClass);
         baseProcessAppClass.setText(o.baseProcessApplicationClass);
         scanPackages.setText(o.scanPackages);
+        ideaJdk.setText(o.ideaJdkName);
         localUsers.setText(o.localUsers);
         localRights.setText(o.localUserRights);
         grpcHost.setText(o.grpcHost);
@@ -337,6 +339,7 @@ public final class ConverterApp extends JFrame {
             o.baseProcessApplicationClass = baseProcessAppClass.getText().trim();
         }
         o.scanPackages = scanPackages.getText().trim();
+        o.ideaJdkName = ideaJdk.getText().trim();
         o.localUsers = localUsers.getText().trim();
         o.localUserRights = localRights.getText().trim();
         o.grpcHost = grpcHost.getText().trim();

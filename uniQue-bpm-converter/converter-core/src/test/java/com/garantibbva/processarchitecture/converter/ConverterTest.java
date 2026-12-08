@@ -401,6 +401,58 @@ class ConverterTest {
     }
 
     @Test
+    void intellijOpensItAsAMavenJava21Project() throws Exception {
+        for (String xml : new String[] {"EBR_BASIC_TEST.avrasya.xml", "IH_DAB_TANZIM_FC.avrasya.xml"}) {
+            ConversionResult r = convert(xml, new ConverterOptions());
+            // .idea/misc.xml: pom.xml Maven projesi olarak bagli, proje JDK'si 21, dil seviyesi JDK_21
+            String misc = r.files.get(".idea/misc.xml");
+            assertNotNull(misc, xml);
+            xml(misc);
+            for (String s : new String[] {"<component name=\"MavenProjectsManager\">", "<option value=\"$PROJECT_DIR$/pom.xml\" />",
+                    "<component name=\"ExternalStorageConfigurationManager\" enabled=\"true\" />",
+                    "languageLevel=\"JDK_21\"", "project-jdk-name=\"21\"", "project-jdk-type=\"JavaSDK\""}) {
+                assertTrue(misc.contains(s), xml + ": " + s + "\n" + misc);
+            }
+            assertFalse(misc.contains("@@"), misc);
+            // kok pom aggregator; modulleri var
+            String root = r.files.get("pom.xml");
+            java.util.List<String> modules = new java.util.ArrayList<>();
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("<module>([^<]+)</module>").matcher(root);
+            while (m.find()) {
+                modules.add(m.group(1));
+            }
+            assertEquals(2, modules.size(), root);
+            for (String mod : modules) {
+                String pom = r.files.get(mod + "/pom.xml");
+                assertNotNull(pom, mod);
+                assertTrue(pom.contains("<artifactId>" + mod + "</artifactId>"), mod + " artifactId klasor adiyla ayni olmali (IntelliJ modul adi)");
+                assertTrue(pom.contains("<maven.compiler.release>21</maven.compiler.release>"), mod);
+            }
+            // calistirma ayari: modul bir Maven modulu, ana sinif o modulde var
+            String run = r.files.entrySet().stream().filter(e -> e.getKey().startsWith(".run/")).findFirst().orElseThrow().getValue();
+            xml(run);
+            m = java.util.regex.Pattern.compile("<module name=\"([^\"]+)\" />").matcher(run);
+            assertTrue(m.find(), run);
+            String mod = m.group(1);
+            assertTrue(modules.contains(mod) && mod.endsWith("-service"), mod + " " + modules);
+            m = java.util.regex.Pattern.compile("SPRING_BOOT_MAIN_CLASS\" value=\"([^\"]+)\"").matcher(run);
+            assertTrue(m.find(), run);
+            String main = mod + "/src/main/java/" + m.group(1).replace('.', '/') + ".java";
+            assertTrue(r.files.containsKey(main), main);
+            assertTrue(r.files.get(main).contains("public static void main(String[] args)"), main);
+            assertTrue(r.files.get(".gitignore").contains("!.idea/misc.xml"));
+        }
+        // JDK adi ayarlanabilir; bos ise javaRelease
+        ConverterOptions o = new ConverterOptions();
+        o.ideaJdkName = "ms-21";
+        assertTrue(convert("EBR_BASIC_TEST.avrasya.xml", o).files.get(".idea/misc.xml").contains("project-jdk-name=\"ms-21\""));
+        o.ideaJdkName = "";
+        o.javaRelease = "17";
+        String misc = convert("EBR_BASIC_TEST.avrasya.xml", o).files.get(".idea/misc.xml");
+        assertTrue(misc.contains("project-jdk-name=\"17\"") && misc.contains("languageLevel=\"JDK_17\""), misc);
+    }
+
+    @Test
     void everyImportedLibraryHasADependency() throws Exception {
         // her XML icin: kjar kodunun import ettigi Jackson paketleri pom'da var, bilinmeyen kutuphane yok
         for (String xml : new String[] {"EBR_BASIC_TEST.avrasya.xml", "IH_DAB_TANZIM_FC.avrasya.xml"}) {
@@ -533,6 +585,7 @@ class ConverterTest {
         o.grpcSecure = false;
         o.localYamlFile = "/x.yaml";
         o.containerId = "c1";
+        o.ideaJdkName = "corretto-21";
         o.processApplicationClass = "a.P";
         o.baseProcessApplicationClass = "a.B";
         o.scanPackages = "a, b";
@@ -545,6 +598,7 @@ class ConverterTest {
         assertFalse(l2.grpcSecure);
         assertEquals("/x.yaml", l2.localYamlFile);
         assertEquals("c1", l2.containerId);
+        assertEquals("corretto-21", l2.ideaJdkName);
         assertEquals("a.P", l2.processApplicationClass);
         assertEquals("a.B", l2.baseProcessApplicationClass);
         assertEquals("a, b", l2.scanPackages);
